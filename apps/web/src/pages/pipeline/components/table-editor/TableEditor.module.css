@@ -1,0 +1,156 @@
+.section {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-elevated);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.title {
+  font-size: 1rem;
+  color: var(--color-text);
+}
+
+.add {
+  margin-left: auto;
+  height: 36px;
+  padding: 0 14px;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-elevated);
+  border: 1px solid var(--slate-300);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.add:hover {
+  background: var(--slate-100);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.table {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8125rem;
+}
+
+.table th {
+  width: 48px;
+  padding: 0 12px;
+  text-align: right;
+  font-weight: 400;
+  color: var(--color-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.table input {
+  width: 100%;
+  min-width: 96px;
+  height: 32px;
+  padding: 0 8px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.table input:hover {
+  border-color: var(--slate-300);
+}
+
+.table input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.remove {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--color-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--color-error);
+  background: var(--slate-100);
+}
+
+.remove path {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.add:focus-visible,
+.remove:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: auto;
+  padding: 8px 14px;
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-text);
+  background: var(--color-elevated);
+}
+
+.type {
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.table input::placeholder,
+.null {
+  font-style: italic;
+  color: var(--color-muted);
+}
+
+.table input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.nested {
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.problem {
+  display: block;
+  padding: 0 8px;
+  font-size: 0.75rem;
+  color: var(--color-error);
+}

@@ -1,9 +1,9 @@
 import { useRef, type ChangeEvent } from 'react';
 import styles from './SourceList.module.css';
 
-export type SourceKind = 'csv' | 'copybook' | 'ebcdic';
+export type SourceKind = 'csv' | 'copybook' | 'ebcdic' | 'text' | 'parquet';
 
-const GLYPHS: Record<SourceKind, string> = { csv: 'CSV', copybook: 'CPY', ebcdic: 'EBC' };
+const GLYPHS: Record<SourceKind, string> = { csv: 'CSV', copybook: 'CPY', ebcdic: 'EBC', text: 'TXT', parquet: 'PQT' };
 
 export interface SourceListProps {
   sources: { name: string; detail: string; kind: SourceKind }[];
@@ -37,7 +37,7 @@ export function SourceList({ sources, selected, onSelect, onAddFiles, onRemove, 
               className={`${styles.item} ${source.name === selected ? styles.selected : ''}`}
               onClick={() => onSelect(source.name)}
             >
-              <span className={`${styles.glyph} ${styles[source.kind]}`} aria-hidden="true">
+              <span className={`${styles.glyph} ${styles[source.kind === 'text' ? 'textFile' : source.kind]}`} aria-hidden="true">
                 {GLYPHS[source.kind]}
               </span>
               <span className={styles.text}>
@@ -57,7 +57,7 @@ export function SourceList({ sources, selected, onSelect, onAddFiles, onRemove, 
         Carica file
       </button>
       <input ref={inputRef} type="file" multiple className="srOnly" tabIndex={-1} aria-hidden="true" onChange={handleFile} />
-      <p className={styles.hint}>CSV, oppure un file EBCDIC con il suo copybook (.cpy).</p>
+      <p className={styles.hint}>CSV, Parquet, testo, oppure un file EBCDIC con il suo copybook (.cpy).</p>
       <div className={styles.note}>
         <p>Script e file sono salvati in questo browser: nessun dato viene inviato a un server.</p>
         <p className={styles.saveNote} aria-live="polite">

@@ -83,6 +83,16 @@
   color: var(--orange-800);
 }
 
+.textFile {
+  background: var(--slate-200);
+  color: var(--slate-800);
+}
+
+.parquet {
+  background: var(--sky-100);
+  color: var(--sky-700);
+}
+
 .text {
   min-width: 0;
   display: flex;

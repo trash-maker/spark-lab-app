@@ -11,6 +11,8 @@ import { SourceGrid } from './components/source-grid';
 import { SourceList } from './components/source-list';
 import { SqlEditor } from './components/sql-editor';
 import { TabBar } from './components/tab-bar';
+import { TableEditor } from './components/table-editor';
+import { TextEditor } from './components/text-editor';
 import { usePipeline } from './hooks/usePipeline';
 import type { SaveState } from './hooks/useWorkspace';
 import { useRecordEditor } from './hooks/useRecordEditor';
@@ -19,17 +21,22 @@ import { EXAMPLES, type ExampleId } from './lib/example';
 import { formatBytes, formatDuration, formatRows } from './lib/format';
 import { downloadFile, sourceContent } from './lib/download';
 import { layoutGraph } from './lib/layout';
-import type { SourceFile } from './lib/source-files';
+import { keepLineEndings, type SourceFile } from './lib/source-files';
+import { addRow, describeColumns, describeRows, editCell, removeRow } from './lib/table-view';
 import styles from './PipelinePage.module.css';
 
 const PIPELINE_TAB = 'pipeline.sql';
 
 const SAVE_NOTES: Record<SaveState, string> = { idle: '', saving: 'Salvo…', saved: 'Modifiche salvate.', failed: 'Modifiche non salvate.' };
 
+/** Oltre questa soglia una tabella di campi modificabili rallenta il browser. */
+const MAX_EDITABLE_ROWS = 300;
+
 const EXAMPLE_LIST = Object.entries(EXAMPLES).map(([id, { label }]) => ({ id, label }));
 
 function describeFile(file: SourceFile): string {
-  if (file.kind === 'csv') return formatRows(file.rows.length);
+  if (file.kind === 'csv' || file.kind === 'parquet') return formatRows(file.rows.length);
+  if (file.kind === 'text') return `${file.text.length.toLocaleString('it-IT')} caratteri`;
   return file.kind === 'copybook' ? 'Copybook' : formatBytes(file.bytes.length);
 }
 
@@ -44,6 +51,7 @@ export function PipelinePage() {
   const file = openFile !== null ? files[openFile] : undefined;
   const recordEditor = useRecordEditor(file, plan, files, pipeline.updateFile);
   const copybookLayout = useMemo(() => (file?.kind === 'copybook' ? describeLayout(file.text) : null), [file]);
+  const parquetView = useMemo(() => (file?.kind === 'parquet' ? { columns: describeColumns(file), rows: describeRows(file, MAX_EDITABLE_ROWS) } : null), [file]);
   // Senza una scelta si segue l'esecuzione: l'ultimo nodo raggiunto, o la fine della pipeline.
   const reached = plan.nodes.filter((node) => run[node.id] && run[node.id]?.status !== 'skipped').pop();
   const node = plan.nodes.find((n) => n.id === selected) ?? reached ?? plan.nodes[plan.nodes.length - 1] ?? null;
@@ -94,7 +102,7 @@ export function PipelinePage() {
     setSelected(null);
     pipeline.clearAll();
   };
-  const handleDownload = () => (file ? downloadFile(file.name, sourceContent(file)) : downloadFile(PIPELINE_TAB, pipeline.sql));
+  const handleDownload = async () => (file ? downloadFile(file.name, await sourceContent(file)) : downloadFile(PIPELINE_TAB, pipeline.sql));
 
   return (
     <div className={styles.page}>
@@ -128,7 +136,7 @@ export function PipelinePage() {
             active={file ? `file:${file.name}` : PIPELINE_TAB}
             onSelect={(id) => id === PIPELINE_TAB && setOpenFile(null)}
           >
-            <button type="button" className={styles.download} onClick={handleDownload}>
+            <button type="button" className={styles.download} onClick={() => void handleDownload()}>
               Scarica {file?.name ?? PIPELINE_TAB}
             </button>
             <label className={styles.ansi}>
@@ -149,9 +157,17 @@ export function PipelinePage() {
             </select>
           </TabBar>
 
-          {(issues.length > 0 || pipeline.engineError || pipeline.saveState === 'failed') && (
+          {(issues.length > 0 || pipeline.engineError || pipeline.saveState === 'failed' || pipeline.loadProblems.length > 0) && (
             <ul className={styles.issues} role="alert">
               {pipeline.saveState === 'failed' && <li>Il browser non permette di salvare: scarica script e file prima di chiudere la pagina.</li>}
+              {pipeline.loadProblems.map((problem) => (
+                <li key={problem}>
+                  Non riesco ad aprire {problem}{' '}
+                  <button type="button" className={styles.dismiss} onClick={pipeline.dismissLoadProblems}>
+                    Chiudi
+                  </button>
+                </li>
+              ))}
               {pipeline.engineError && <li>{pipeline.engineError}</li>}
               {issues.map((issue, i) => (
                 <li key={i}>
@@ -161,9 +177,26 @@ export function PipelinePage() {
             </ul>
           )}
 
-          {file?.kind === 'csv' && <SourceGrid name={file.name} rows={file.rows} onChange={(rows) => pipeline.updateFile({ ...file, rows })} />}
+          {file?.kind === 'csv' && <SourceGrid name={file.name} rows={file.rows} onChange={(rows) => pipeline.updateFile({ ...file, rows, text: undefined })} />}
           {file?.kind === 'copybook' && copybookLayout && (
-            <CopybookEditor name={file.name} text={file.text} layout={copybookLayout} onChange={(text) => pipeline.updateFile({ ...file, text })} />
+            <CopybookEditor name={file.name} text={file.text} layout={copybookLayout} onChange={(text) => pipeline.updateFile({ ...file, text: keepLineEndings(file.text, text) })} />
+          )}
+          {file?.kind === 'text' && <TextEditor name={file.name} text={file.text} onChange={(text) => pipeline.updateFile({ ...file, text: keepLineEndings(file.text, text) })} />}
+          {file?.kind === 'parquet' && parquetView && (
+            <TableEditor
+              key={file.name}
+              name={file.name}
+              {...parquetView}
+              rowCount={file.rows.length}
+              onEditCell={(row, column, text) => {
+                const result = editCell(file, row, column, text);
+                if (!result.ok) return result.problem;
+                pipeline.updateFile(result.file);
+                return null;
+              }}
+              onAddRow={() => pipeline.updateFile(addRow(file))}
+              onRemoveRow={(row) => pipeline.updateFile(removeRow(file, row))}
+            />
           )}
           {recordEditor && <RecordEditor {...recordEditor} />}
           {!file && (

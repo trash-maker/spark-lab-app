@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createCobolReader, encodeValue, parseCopybook, readCobolOptions, type ColumnType, type Value } from '../src/cobol';
+import { createCobolReader, encodeValue, parseCopybook, readCobolOptions, typeName, type ColumnType, type Value } from '../src';
 
 interface Case {
   name: string;
@@ -15,12 +15,6 @@ interface Case {
 const cases = JSON.parse(readFileSync(new URL('./expected.json', import.meta.url), 'utf8')) as Case[];
 
 const fromHex = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], (byte) => Number.parseInt(byte, 16));
-
-function typeName(type: ColumnType): string {
-  if (type.kind === 'array') return `array<${typeName(type.element)}>`;
-  if (type.kind === 'struct') return `struct<${type.fields.map((field) => `${field.name}:${typeName(field.type)}`).join(',')}>`;
-  return type.kind === 'decimal' ? `decimal(${type.precision},${type.scale})` : type.kind;
-}
 
 /** Lo stesso valore scritto nello stesso modo: decimali completi e numeri in virgola mobile normalizzati. */
 function normalize(value: Value, type: ColumnType): Value {

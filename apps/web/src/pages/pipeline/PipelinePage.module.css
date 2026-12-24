@@ -97,6 +97,16 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+.dismiss {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
 /* Schermi stretti: i pannelli si impilano e scorre la pagina. */
 @media (max-width: 900px) {
   .page {

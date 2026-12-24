@@ -5,7 +5,7 @@
 Carichi le sorgenti, scrivi gli step in Spark SQL, avvii la pipeline e vedi stato e output di ogni step.
 Non serve un cluster: i dati restano nel browser.
 
-> Progetto in avvio. Oggi funziona con sorgenti **CSV** ed **EBCDIC**; Parquet e testo sono i prossimi passi.
+> Progetto in avvio. Funziona con sorgenti **CSV**, **EBCDIC**, **Parquet** e **testo**.
 
 ## Obiettivo della prima versione
 
@@ -33,7 +33,7 @@ Spark non gira nel browser. L'app traduce Spark SQL nel dialetto di DuckDB e lo 
 3. funzioni di compatibilità coprono le differenze di comportamento;
 4. [DuckDB-WASM](https://github.com/duckdb/duckdb-wasm) esegue gli step.
 
-I file EBCDIC sono letti da un decoder dedicato; per i Parquet è previsto [hyparquet](https://github.com/hyparam/hyparquet).
+I file EBCDIC sono letti da un decoder dedicato, i Parquet con [hyparquet](https://github.com/hyparam/hyparquet).
 
 La fedeltà si misura confrontando i risultati con quelli di Spark 3.5.3 e 4.3.0 reali.
 
@@ -59,13 +59,29 @@ CREATE TEMP VIEW conti USING cobol OPTIONS (
 - **Modifica**: ogni valore si riscrive nei byte del suo campo; i record si duplicano e si eliminano. I contatori che spostano i campi successivi e le lunghezze dei record sono in sola lettura.
 - Un'opzione di Cobrix non gestita è segnalata, non ignorata.
 
+## File Parquet e di testo
+
+```sql
+CREATE TEMP VIEW vendite USING parquet OPTIONS (path 'vendite.parquet');
+CREATE TEMP VIEW righe USING text OPTIONS (path 'app.log');
+```
+
+- **Parquet**: le colonne prendono il tipo che darebbe Spark; decimali, microsecondi, array, struct e map restano esatti.
+  Compressioni: snappy, gzip, zstd, lz4 o nessuna. I tipi che Spark non legge (per esempio i timestamp in nanosecondi) danno errore all'apertura.
+- Le celle si modificano rispettando il tipo della colonna; i valori annidati sono in sola lettura. Un file modificato si riscrive
+  (snappy) quando lo si scarica; uno non modificato resta identico.
+- Si carica un file alla volta: le cartelle partizionate non sono supportate.
+- La codifica `BYTE_STREAM_SPLIT` si legge sempre, mentre Spark 3.5.3 dà errore.
+- **Testo**: una riga per ogni riga del file, nella colonna `value`; opzioni `wholetext` e `lineSep`. Il file si legge in UTF-8.
+- Un CSV si può leggere anche come testo, e viceversa.
+
 ## Salvataggio e download
 
 - Script, sorgenti, versione e modalità si salvano da soli nel browser (IndexedDB) e si ritrovano riaprendo l'app. Niente va a un server.
 - **Cancella tutto** elimina i dati salvati. Anche svuotare i dati del sito, o una scheda in incognito, li fa perdere.
 - Con più schede aperte resta il lavoro dell'ultima che ha modificato qualcosa.
 - Si scaricano lo script, ogni sorgente nel suo formato (un EBCDIC mantiene gli stessi byte, tranne quelli modificati) e l'output completo di ogni step in CSV.
-- I CSV si leggono e si scaricano in UTF-8, con le virgolette solo dove servono.
+- I file di testo e i CSV si leggono e si scaricano in UTF-8. Un CSV modificato si riscrive con le virgolette solo dove servono.
 
 ## Sviluppo
 
@@ -89,8 +105,8 @@ packages/spark-dialect/    lettura dello script, controllo per versione, traduzi
   conformance/             casi confrontati con Spark vero
   vendor/                  sqlglot 30.41.0 (licenza MIT, inclusa nel pacchetto)
 packages/pipeline/         grafo degli step ed esecuzione con stati ed errori
-packages/sources/          lettura e scrittura delle sorgenti (CSV, EBCDIC)
-  conformance/             casi EBCDIC confrontati con Cobrix vero
+packages/sources/          lettura e scrittura delle sorgenti (CSV, EBCDIC, Parquet, testo)
+  conformance/             casi confrontati con Cobrix e con Spark veri
 packages/tsconfig/         configurazioni TypeScript condivise
 ```
 
@@ -104,6 +120,9 @@ Per aggiungere un caso, scrivilo in `cases.json` (o in `syntax.json` per la sola
 
 Per i file EBCDIC vale lo stesso: `packages/sources/conformance/generate.py` contiene tracciati e dati inventati e li fa leggere a
 Cobrix; i test pretendono lo stesso schema e gli stessi valori, sia dal decoder sia dalla tabella caricata nel motore.
+
+I file Parquet in `packages/sources/conformance/files/` sono scritti da Spark, da pyarrow e dalla nostra libreria; `generate-files.py` li fa
+leggere a Spark 3.5.3 e 4.3.0, insieme ai casi di testo.
 
 ### Controllo della sintassi
 

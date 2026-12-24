@@ -20,6 +20,8 @@ export function toSparkType(type: string): string {
   if (type.endsWith('[]')) return `array<${toSparkType(type.slice(0, -2))}>`;
   const struct = /^STRUCT\((.*)\)$/s.exec(type)?.[1];
   if (struct !== undefined) return `struct<${splitFields(struct).map(toSparkField).join(',')}>`;
+  const map = /^MAP\((.*)\)$/s.exec(type)?.[1];
+  if (map !== undefined) return `map<${splitFields(map).map(toSparkType).join(',')}>`;
   return TYPES[type] ?? type.toLowerCase();
 }
 

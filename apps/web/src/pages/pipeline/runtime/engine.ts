@@ -3,10 +3,12 @@ import workerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url'
 import wasmUrl from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import type { NodeOutput, PipelineNode } from '@spark-lab/pipeline';
 import { COMPAT_MACROS, ENGINE_SETTINGS, type QueryStatement } from '@spark-lab/spark-dialect';
-import { COBOL_FORMATS, cobolForEngine, cobolReadSql, openCobolSource } from '../lib/cobol-source';
+import { COBOL_FORMATS, openCobolSource } from '../lib/cobol-source';
 import { csvForEngine, csvReadSql } from '../lib/csv-source';
 import type { SourceFiles } from '../lib/source-files';
 import { fileNameOf } from '../lib/source-files';
+import { asCsv, asParquet, asTextTable, type Table } from '../lib/file-source';
+import { tableForEngine, tableReadSql } from '../lib/table-source';
 import { toSparkText, toSparkType } from '../lib/spark-types';
 import { createTranslator } from './translator';
 
@@ -61,17 +63,26 @@ export async function createEngine(): Promise<Engine> {
       await db.dropFile(registered);
       await db.registerFileText(registered, text);
     };
+    const load = async ({ columns, rows }: Table) => {
+      await register(tableForEngine(columns, rows));
+      return tableReadSql(registered, columns);
+    };
     if (COBOL_FORMATS.includes(format)) {
       const source = openCobolSource(options, files);
       if (!source.ok) throw new Error(source.problem);
-      await register(cobolForEngine(source, ansi));
-      return cobolReadSql(registered, source);
+      const { reader, file } = source;
+      return load({ columns: reader.columns, rows: reader.rows(file.bytes, ansi) });
     }
-    if (format !== 'csv') throw new Error(`Il formato ${format} non è ancora supportato.`);
     const file = files[fileNameOf(options.path ?? '')];
-    if (file?.kind !== 'csv') throw new Error(`File non caricato: ${options.path ?? '(manca path)'}`);
-    await register(csvForEngine(file, options));
-    return csvReadSql(registered, options);
+    if (format === 'csv') {
+      const csv = asCsv(file);
+      if (!csv) throw new Error(`File non caricato: ${options.path ?? '(manca path)'}`);
+      await register(csvForEngine(csv, options));
+      return csvReadSql(registered, options);
+    }
+    const table = format === 'parquet' ? asParquet(file) : format === 'text' ? asTextTable(file, options) : null;
+    if (!table) throw new Error(`Non riesco a leggere ${options.path ?? '(manca path)'} come ${format}.`);
+    return load(table);
   };
 
   const translateStep = async ({ query, queryLine }: QueryStatement, ansi: boolean) => {

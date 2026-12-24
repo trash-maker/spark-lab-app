@@ -19,6 +19,7 @@
 
 .examples {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -54,6 +55,7 @@
   height: 36px;
   padding: 0 14px;
   font: inherit;
+  white-space: nowrap;
   color: var(--color-text);
   background: var(--color-elevated);
   border: 1px solid var(--slate-300);
