@@ -1,0 +1,452 @@
+{
+ "expressions": {
+  "5/2": [
+   [
+    "2.5"
+   ]
+  ],
+  "nvl(null,'a')": [
+   [
+    "a"
+   ]
+  ],
+  "substring('Spark',2,3)": [
+   [
+    "par"
+   ]
+  ],
+  "date_format(date'2026-12-24','dd/MM/yyyy')": [
+   [
+    "24/12/2026"
+   ]
+  ],
+  "date_add(date'2026-12-24',10)": [
+   [
+    "2027-01-03"
+   ]
+  ],
+  "datediff(date'2026-12-24',date'2026-12-01')": [
+   [
+    "23"
+   ]
+  ],
+  "array(10,20,30)[0]": [
+   [
+    "10"
+   ]
+  ],
+  "array(10,20,30)[5]": [
+   [
+    null
+   ]
+  ],
+  "arr[0]": [
+   [
+    "10"
+   ]
+  ],
+  "arr[2]": [
+   [
+    "30"
+   ]
+  ],
+  "arr[-1]": [
+   [
+    null
+   ]
+  ],
+  "arr[x]": [
+   [
+    "20"
+   ]
+  ],
+  "element_at(arr,1)": [
+   [
+    "10"
+   ]
+  ],
+  "split('a,b,c',',')[1]": [
+   [
+    "b"
+   ]
+  ],
+  "transform(arr,v->v+1)[1]": [
+   [
+    "21"
+   ]
+  ],
+  "filter(arr,v->v>10)[0]": [
+   [
+    "20"
+   ]
+  ],
+  "size(split('a,b,c',','))": [
+   [
+    "3"
+   ]
+  ],
+  "regexp_extract('job=42','job=([0-9]+)',1)": [
+   [
+    "42"
+   ]
+  ],
+  "regexp_replace('a1b2','[0-9]','')": [
+   [
+    "ab"
+   ]
+  ],
+  "concat_ws('-','a',null,'b')": [
+   [
+    "a-b"
+   ]
+  ],
+  "concat('a',null)": [
+   [
+    null
+   ]
+  ],
+  "cast('abc' as int)": [
+   [
+    null
+   ]
+  ],
+  "cast('12.7' as int)": [
+   [
+    "12"
+   ]
+  ],
+  "cast(' 12 ' as int)": [
+   [
+    "12"
+   ]
+  ],
+  "cast(12.7 as int)": [
+   [
+    "12"
+   ]
+  ],
+  "cast(-12.7 as bigint)": [
+   [
+    "-12"
+   ]
+  ],
+  "cast('12.50' as decimal(9,2))": [
+   [
+    "12.50"
+   ]
+  ],
+  "cast('abc' as double)": [
+   [
+    null
+   ]
+  ],
+  "cast('abc' as date)": [
+   [
+    null
+   ]
+  ],
+  "try_cast('abc' as int)": [
+   [
+    null
+   ]
+  ],
+  "1/0": [
+   [
+    null
+   ]
+  ],
+  "x/0": [
+   [
+    null
+   ]
+  ],
+  "5 % 0": [
+   [
+    null
+   ]
+  ],
+  "10 div 3": [
+   [
+    "3"
+   ]
+  ],
+  "-7 % 3": [
+   [
+    "-1"
+   ]
+  ],
+  "pmod(-7,3)": [
+   [
+    "2"
+   ]
+  ],
+  "round(2.5)": [
+   [
+    "3"
+   ]
+  ],
+  "round(-2.5)": [
+   [
+    "-3"
+   ]
+  ],
+  "last_day(date'2026-02-10')": [
+   [
+    "2026-02-28"
+   ]
+  ],
+  "months_between(date'2026-12-31',date'2026-11-30')": [
+   [
+    "1.0"
+   ]
+  ],
+  "to_date('24/12/2026','dd/MM/yyyy')": [
+   [
+    "2026-12-24"
+   ]
+  ],
+  "to_date('20261399','yyyyMMdd')": [
+   [
+    null
+   ]
+  ],
+  "to_date('2026-12-24')": [
+   [
+    "2026-12-24"
+   ]
+  ],
+  "to_date('non valida')": [
+   [
+    null
+   ]
+  ],
+  "trunc(date'2026-12-24','MM')": [
+   [
+    "2026-12-01"
+   ]
+  ],
+  "trunc(date'2026-12-24','YEAR')": [
+   [
+    "2026-01-01"
+   ]
+  ],
+  "date_trunc('month',timestamp'2026-12-24 10:00:00')": [
+   [
+    "2026-12-01 00:00:00"
+   ]
+  ],
+  "dayofweek(date'2026-12-24')": [
+   [
+    "5"
+   ]
+  ],
+  "year(date'2026-12-24')": [
+   [
+    "2026"
+   ]
+  ],
+  "instr('abc','c')": [
+   [
+    "3"
+   ]
+  ],
+  "lpad('7',3,'0')": [
+   [
+    "007"
+   ]
+  ],
+  "if(1>0,'x','y')": [
+   [
+    "x"
+   ]
+  ],
+  "initcap('mario rossi')": [
+   [
+    "Mario Rossi"
+   ]
+  ],
+  "upper(trim('  ab '))": [
+   [
+    "AB"
+   ]
+  ],
+  "format_number(1234.5,2)": [
+   [
+    "1,234.50"
+   ]
+  ],
+  "translate('abc','ab','xy')": [
+   [
+    "xyc"
+   ]
+  ],
+  "substring_index('a.b.c','.',2)": [
+   [
+    "a.b"
+   ]
+  ],
+  "array_contains(array(1,2),2)": [
+   [
+    "true"
+   ]
+  ],
+  "named_struct('a',1).a": [
+   [
+    "1"
+   ]
+  ],
+  "get_json_object('{\"a\":1}','$.a')": [
+   [
+    "1"
+   ]
+  ],
+  "md5('a')": [
+   [
+    "0cc175b9c0f1b6a831c399e269772661"
+   ]
+  ],
+  "greatest(1,3,2)": [
+   [
+    "3"
+   ]
+  ],
+  "'abc' rlike 'b'": [
+   [
+    "true"
+   ]
+  ],
+  "'a' <=> null": [
+   [
+    "false"
+   ]
+  ]
+ },
+ "queries": {
+  "group by all": [
+   [
+    "MI",
+    "30"
+   ],
+   [
+    "RM",
+    "5"
+   ]
+  ],
+  "left anti join": [
+   [
+    "MI",
+    "10"
+   ],
+   [
+    "MI",
+    "20"
+   ]
+  ],
+  "left semi join": [
+   [
+    "RM",
+    "5"
+   ]
+  ],
+  "lateral view explode": [
+   [
+    "RM",
+    "a"
+   ],
+   [
+    "RM",
+    "b"
+   ]
+  ],
+  "rollup": [
+   [
+    "RM",
+    "5"
+   ],
+   [
+    "MI",
+    "30"
+   ],
+   [
+    null,
+    "35"
+   ]
+  ],
+  "with rollup": [
+   [
+    "RM",
+    "5"
+   ],
+   [
+    "MI",
+    "30"
+   ],
+   [
+    null,
+    "35"
+   ]
+  ],
+  "nulls first": [
+   [
+    null
+   ],
+   [
+    "1"
+   ],
+   [
+    "3"
+   ]
+  ],
+  "nulls last desc": [
+   [
+    "3"
+   ],
+   [
+    "1"
+   ],
+   [
+    null
+   ]
+  ],
+  "rank": [
+   [
+    "MI",
+    "1"
+   ],
+   [
+    "RM",
+    "2"
+   ]
+  ],
+  "collect_list": [
+   [
+    "5"
+   ]
+  ],
+  "count distinct": [
+   [
+    "2"
+   ]
+  ],
+  "decimal sum": [
+   [
+    "35.00"
+   ]
+  ],
+  "qualify": {
+   "error": "PARSE_SYNTAX_ERROR"
+  },
+  "pipe": {
+   "error": "PARSE_SYNTAX_ERROR"
+  },
+  "with recursive": {
+   "error": "PARSE_SYNTAX_ERROR"
+  },
+  "select except": {
+   "error": "PARSE_SYNTAX_ERROR"
+  },
+  "listagg": {
+   "error": "UNRESOLVED_ROUTINE"
+  }
+ }
+}
