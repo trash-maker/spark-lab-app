@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Utf8 } from 'apache-arrow';
 import { loadPyodide } from 'pyodide';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ANSI_BY_DEFAULT, COMPAT_MACROS, ENGINE_SETTINGS, SPARK_VERSIONS, checkSyntax } from '../src/index';
+import { ANSI_BY_DEFAULT, COMPAT_MACROS, ENGINE_SETTINGS, SPARK_VERSIONS, checkSyntax, registerTextFunctions, withTextFunctions } from '../src/index';
 import cases from './cases.json';
 import expected3 from './expected-3.5.3.json';
 import expected4 from './expected-4.3.0.json';
@@ -22,9 +23,8 @@ const EXPECTED = { '3.5.3': expected3 as Expected, '4.3.0': expected4 as Expecte
  * così l'elenco resta vero.
  */
 const KNOWN_GAPS = new Set([
-  // DuckDB-WASM non include l'estensione json: per ora la funzione dà errore.
-  `3.5.3 get_json_object('{"a":1}','$.a')`,
-  `4.3.0 get_json_object('{"a":1}','$.a')`,
+  // Spark 3.5.3 non accetta il punto interrogativo tra parentesi quadre e dà null: qui si legge con entrambe le versioni.
+  `3.5.3 get_json_object('{"a?":1}', "$['a?']")`,
   // Servirebbero i tipi delle colonne, che il traduttore non conosce: anche qui errore, non un risultato sbagliato.
   '3.5.3 campo di un array di struct',
   '4.3.0 campo di un array di struct',
@@ -47,9 +47,10 @@ beforeAll(async () => {
   const dist = dirname(require.resolve('@duckdb/duckdb-wasm/dist/duckdb-eh.wasm'));
   const duckdb = require('@duckdb/duckdb-wasm/dist/duckdb-node-blocking.cjs');
   const bundle = { mainModule: join(dist, 'duckdb-eh.wasm'), mainWorker: join(dist, 'duckdb-node-eh.worker.cjs') };
-  const db = await duckdb.createDuckDB({ mvp: bundle, eh: bundle }, new duckdb.VoidLogger(), duckdb.NODE_RUNTIME);
+  const db = await duckdb.createDuckDB({ mvp: bundle, eh: bundle }, new duckdb.VoidLogger(), withTextFunctions(duckdb.NODE_RUNTIME));
   await db.instantiate();
   const connection = db.connect();
+  registerTextFunctions(connection, new Utf8());
   query = (sql) =>
     connection
       .query(`SELECT CAST(COLUMNS(*) AS VARCHAR) FROM (${sql})`)

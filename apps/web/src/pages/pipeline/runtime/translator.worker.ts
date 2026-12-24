@@ -1,14 +1,12 @@
 import { loadPyodide } from 'pyodide';
 import wheelUrl from '@spark-lab/spark-dialect/sqlglot.whl?url';
 import translatePy from '@spark-lab/spark-dialect/translate.py?raw';
+import { serve } from './worker-client';
 
 export interface TranslateRequest {
-  id: number;
   sql: string;
   ansi: boolean;
 }
-
-export type TranslateResponse = { id: number; sql: string } | { id: number; error: string };
 
 type Translate = (sql: string, ansi: boolean) => string;
 
@@ -34,13 +32,4 @@ function describe(error: unknown): string {
   return start >= 0 ? text.slice(start + 1).replace(/^[\w.]+: /, '') : text;
 }
 
-self.addEventListener('message', async ({ data }: MessageEvent<TranslateRequest>) => {
-  let response: TranslateResponse;
-  try {
-    const translate = await ready;
-    response = { id: data.id, sql: translate(data.sql, data.ansi) };
-  } catch (error) {
-    response = { id: data.id, error: describe(error) };
-  }
-  self.postMessage(response);
-});
+serve<TranslateRequest, string>(async ({ sql, ansi }) => (await ready)(sql, ansi), describe);
