@@ -1,4 +1,5 @@
 import { useRef, type ChangeEvent } from 'react';
+import { Brand } from '@/components/brand';
 import { ThemeToggle, type ThemeOption } from '@/components/theme-toggle';
 import styles from './PipelineToolbar.module.css';
 
@@ -31,11 +32,7 @@ export function PipelineToolbar(props: PipelineToolbarProps) {
   return (
     <header className={styles.toolbar}>
       <h1 className={styles.brand}>
-        <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-          <rect width="32" height="32" rx="8" fill="var(--color-brand)" />
-          <path d="M18 5 8 18h6l-2 9 11-14h-7z" fill="var(--color-on-brand)" />
-        </svg>
-        Spark Lab
+        <Brand />
       </h1>
       <div className={styles.actions} role="group" aria-label="Progetto">
         <button type="button" className={styles.button} onClick={() => inputRef.current?.click()} title="Riapre un progetto scaricato da Spark Lab">

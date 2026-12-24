@@ -1,0 +1,14 @@
+.loader {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  color: var(--color-muted);
+  /* Se la pagina arriva subito il testo non lampeggia. */
+  animation: appear 0s 300ms backwards;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}

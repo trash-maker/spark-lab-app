@@ -1,4 +1,5 @@
 import { SPARK_VERSIONS, type SparkVersion } from '@spark-lab/spark-dialect';
+import { FILES, KEY, SETTINGS, openWorkspaceDb, result } from '@/lib/workspace-db';
 import type { SourceFile, SourceFiles } from './source-files';
 
 /** Tutto ciò che si ritrova riaprendo l'app. */
@@ -26,30 +27,12 @@ interface Settings extends Omit<Workspace, 'files'> {
 }
 
 const FORMAT = 1;
-const SETTINGS = 'settings';
-const FILES = 'files';
-const KEY = 'current';
-
-const result = <T>(request: IDBRequest<T>) =>
-  new Promise<T>((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
 
 const completed = (transaction: IDBTransaction) =>
   new Promise<void>((resolve, reject) => {
     transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(transaction.error ?? new Error('scrittura annullata'));
   });
-
-function open(): Promise<IDBDatabase> {
-  const request = indexedDB.open('spark-lab', 1);
-  request.onupgradeneeded = () => {
-    request.result.createObjectStore(SETTINGS);
-    request.result.createObjectStore(FILES);
-  };
-  return result(request);
-}
 
 /**
  * Il lavoro salvato in IndexedDB. I file stanno in voci separate, così modificare lo script non li riscrive.
@@ -63,7 +46,7 @@ export function createWorkspaceStore(): WorkspaceStore {
   let last: Promise<unknown> = Promise.resolve();
 
   const connect = () => {
-    database ??= open().catch((error: unknown) => {
+    database ??= openWorkspaceDb().catch((error: unknown) => {
       database = null;
       throw error;
     });
