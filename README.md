@@ -5,7 +5,7 @@
 Carichi le sorgenti, scrivi gli step in Spark SQL, avvii la pipeline e vedi stato e output di ogni step.
 Non serve un cluster: i dati restano nel browser.
 
-> Progetto in avvio: per ora il repository contiene solo le decisioni iniziali.
+> Progetto in avvio. Oggi funziona con sorgenti **CSV**; EBCDIC, Parquet e testo sono i prossimi passi.
 
 ## Obiettivo della prima versione
 
@@ -36,6 +36,48 @@ Spark non gira nel browser. L'app traduce Spark SQL nel dialetto di DuckDB e lo 
 I file EBCDIC sono letti da un decoder dedicato, i Parquet da [hyparquet](https://github.com/hyparam/hyparquet).
 
 La fedeltà si misura confrontando i risultati con quelli di Spark 3.5.3 e 4.3.0 reali.
+
+Due limiti noti rispetto a Spark, oltre a quelli sotto:
+
+- `get_json_object` non funziona ancora: DuckDB-WASM non include l'estensione json. Dà errore, non un risultato sbagliato.
+- alcuni tipi calcolati sono più larghi di quelli di Spark (la somma di un `decimal(9,2)` risulta `decimal(38,2)`, non `decimal(19,2)`).
+
+I `TIMESTAMP` sono sempre in UTC.
+
+## Sviluppo
+
+Serve Node.js 20.19 o successivo.
+
+```sh
+npm install
+npm run dev        # http://localhost:5173
+npm test
+npm run typecheck
+npm run build
+```
+
+### Struttura
+
+```
+apps/web/                  webapp React (Vite)
+  src/pages/pipeline/      la pagina: components/, hooks/, lib/ e runtime/ (DuckDB e worker di sqlglot)
+packages/spark-dialect/    lettura dello script, controllo per versione, traduzione (python/translate.py)
+  conformance/             casi confrontati con Spark vero
+  vendor/                  sqlglot 30.41.0 (licenza MIT, inclusa nel pacchetto)
+packages/pipeline/         grafo degli step ed esecuzione con stati ed errori
+packages/sources/          lettura e scrittura delle sorgenti (per ora CSV)
+packages/tsconfig/         configurazioni TypeScript condivise
+```
+
+Le page tengono lo stato, i componenti ricevono tutto via props; la logica che non ha bisogno di React sta nei pacchetti.
+
+### Conformità con Spark
+
+`packages/spark-dialect/conformance/cases.json` elenca espressioni e query. I risultati attesi sono prodotti da Spark 3.5.3
+e 4.3.0 veri con `generate.py`; `npm test` li confronta con quelli del motore dell'app.
+Per aggiungere un caso, scrivilo in `cases.json` e rigenera entrambe le versioni.
+
+I commit seguono i [Conventional Commits](https://www.conventionalcommits.org/it/v1.0.0/), con uno scope tra quelli di `commitlint.config.mjs`.
 
 ## Limiti
 
