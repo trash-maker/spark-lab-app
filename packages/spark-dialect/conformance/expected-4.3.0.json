@@ -990,7 +990,187 @@
    [
     "2026-12-24"
    ]
-  ]
+  ],
+  "to_json(named_struct('a',1,'n',cast(null as int),'d',date'2026-01-02','t',timestamp'2026-07-02 13:04:05.123456','m',map('k',null),'l',array(null,2.50)))": [
+   [
+    "{\"a\":1,\"d\":\"2026-01-02\",\"t\":\"2026-07-02T13:04:05.123Z\",\"m\":{\"k\":null},\"l\":[null,2.50]}"
+   ]
+  ],
+  "to_json(named_struct('a',1,'n',cast(null as int),'d',date'2026-01-02','t',timestamp'2026-07-02 13:04:05.123456','m',map('k',null),'l',array(null,2.50)), map('ignoreNullFields','false'))": [
+   [
+    "{\"a\":1,\"n\":null,\"d\":\"2026-01-02\",\"t\":\"2026-07-02T13:04:05.123Z\",\"m\":{\"k\":null},\"l\":[null,2.50]}"
+   ]
+  ],
+  "to_json(named_struct('a',1,'n',cast(null as int),'d',date'2026-01-02','t',timestamp'2026-07-02 13:04:05.123456','m',map('k',null),'l',array(null,2.50)), map('pretty','true'))": [
+   [
+    "{\n  \"a\" : 1,\n  \"d\" : \"2026-01-02\",\n  \"t\" : \"2026-07-02T13:04:05.123Z\",\n  \"m\" : {\n    \"k\" : null\n  },\n  \"l\" : [ null, 2.50 ]\n}"
+   ]
+  ],
+  "to_json(named_struct('a',1,'n',cast(null as int),'d',date'2026-01-02','t',timestamp'2026-07-02 13:04:05.123456','m',map('k',null),'l',array(null,2.50)), map('dateFormat','dd/MM/yyyy','timestampFormat','d MMM yyyy HH:mm'))": [
+   [
+    "{\"a\":1,\"d\":\"02/01/2026\",\"t\":\"2 Jul 2026 13:04\",\"m\":{\"k\":null},\"l\":[null,2.50]}"
+   ]
+  ],
+  "to_json(named_struct('a',1,'n',cast(null as int),'d',date'2026-01-02','t',timestamp'2026-07-02 13:04:05.123456','m',map('k',null),'l',array(null,2.50)), map('timestampFormat','YYYY'))": {
+   "error": "INCONSISTENT_BEHAVIOR_CROSS_VERSION.DATETIME_PATTERN_RECOGNITION"
+  },
+  "to_json(named_struct('a',1,'n',cast(null as int),'d',date'2026-01-02','t',timestamp'2026-07-02 13:04:05.123456','m',map('k',null),'l',array(null,2.50)), map('dateFormat','HH:mm'))": {
+   "error": "DateTimeException"
+  },
+  "to_json(named_struct('a',1,'n',cast(null as int),'d',date'2026-01-02','t',timestamp'2026-07-02 13:04:05.123456','m',map('k',null),'l',array(null,2.50)), map('ignoreNullFields',false))": {
+   "error": "INVALID_OPTIONS.NON_STRING_TYPE"
+  },
+  "to_json(array(1,null))": [
+   [
+    "[1,null]"
+   ]
+  ],
+  "to_json(map('a',1.5D,'b',cast('NaN' as double)))": [
+   [
+    "{\"a\":1.5,\"b\":\"NaN\"}"
+   ]
+  ],
+  "to_json(map(date'2026-01-01',1))": [
+   [
+    "{\"20454\":1}"
+   ]
+  ],
+  "to_json(array())": [
+   [
+    "[]"
+   ]
+  ],
+  "to_json(null)": [
+   [
+    null
+   ]
+  ],
+  "to_json(5)": {
+   "error": "DATATYPE_MISMATCH.INVALID_JSON_SCHEMA"
+  },
+  "to_json('x')": {
+   "error": "DATATYPE_MISMATCH.INVALID_JSON_SCHEMA"
+  },
+  "to_json(cast(null as struct<a:int>))": [
+   [
+    null
+   ]
+  ],
+  "to_json(struct('a, b' AS `x y`, 'it''s \"q\"' AS q, 'NULL' AS n, '' AS e, cast('abc' as binary) AS b))": [
+   [
+    "{\"x y\":\"a, b\",\"q\":\"it's \\\"q\\\"\",\"n\":\"NULL\",\"e\":\"\",\"b\":\"YWJj\"}"
+   ]
+  ],
+  "to_json(struct(cast(1 as double) AS a, 1e10D AS b, cast(0.1 as float) AS c, cast(0.0000001 as decimal(20,10)) AS d))": [
+   [
+    "{\"a\":1.0,\"b\":1.0E10,\"c\":0.1,\"d\":1.000E-7}"
+   ]
+  ],
+  "to_json(struct(x))": [
+   [
+    "{\"x\":1}"
+   ]
+  ],
+  "to_json(struct(x, arr[0], x + 1))": [
+   [
+    "{\"x\":1,\"col2\":10,\"col3\":2}"
+   ]
+  ],
+  "from_json(to_json(named_struct('a',1)), 'a INT').a": [
+   [
+    "1"
+   ]
+  ],
+  "schema_of_json('{\"id\":1,\"nome\":\"Ada\",\"v\":1.5,\"ok\":true,\"n\":null}')": [
+   [
+    "STRUCT<id: BIGINT, n: STRING, nome: STRING, ok: BOOLEAN, v: DOUBLE>"
+   ]
+  ],
+  "schema_of_json('[{\"a\":1},{\"b\":\"x\",\"a\":2.5}]')": [
+   [
+    "ARRAY<STRUCT<a: DOUBLE, b: STRING>>"
+   ]
+  ],
+  "schema_of_json('{\"a\":[1,99999999999999999999],\"b\":[],\"c\":{}}')": [
+   [
+    "STRUCT<a: ARRAY<DECIMAL(20,0)>, b: ARRAY<STRING>>"
+   ]
+  ],
+  "schema_of_json('{\"a b\":1,\"12\":2,\"1a\":3,\"è\":4}')": [
+   [
+    "STRUCT<`12`: BIGINT, `1a`: BIGINT, `a b`: BIGINT, `è`: BIGINT>"
+   ]
+  ],
+  "schema_of_json('{}')": [
+   [
+    "STRUCT<>"
+   ]
+  ],
+  "schema_of_json('')": [
+   [
+    "STRING"
+   ]
+  ],
+  "schema_of_json('{\"a\":01}')": {
+   "error": "Py4JJavaError"
+  },
+  "schema_of_json('{\"a\":1')": {
+   "error": "Py4JJavaError"
+  },
+  "schema_of_json('5')": [
+   [
+    "BIGINT"
+   ]
+  ],
+  "schema_of_json('{\"a\":[\"\",1]}')": [
+   [
+    "STRUCT<a: ARRAY<BIGINT>>"
+   ]
+  ],
+  "schema_of_json('[1,\"x\"]')": [
+   [
+    "ARRAY<STRING>"
+   ]
+  ],
+  "schema_of_json('{\"a\":1,\"b\":null}', map('primitivesAsString','true'))": [
+   [
+    "STRUCT<a: STRING, b: STRING>"
+   ]
+  ],
+  "schema_of_json('{\"a\":1,\"b\":null}', map('dropFieldIfAllNull','true'))": [
+   [
+    "STRUCT<a: BIGINT>"
+   ]
+  ],
+  "schema_of_json(cast(x as string))": {
+   "error": "DATATYPE_MISMATCH.NON_FOLDABLE_INPUT"
+  },
+  "schema_of_json(null)": {
+   "error": "DATATYPE_MISMATCH.UNEXPECTED_NULL"
+  },
+  "from_json('{\"id\":7,\"righe\":[{\"p\":1.5}]}', schema_of_json('{\"id\":1,\"righe\":[{\"p\":0.5}]}')).righe[0].p": [
+   [
+    "1.5"
+   ]
+  ],
+  "'it''s'": [
+   [
+    "it's"
+   ]
+  ],
+  "\"a\"\"b\"": [
+   [
+    "a\"b"
+   ]
+  ],
+  "\"a''b\"": [
+   [
+    "a''b"
+   ]
+  ],
+  "schema_of_json('1,')": {
+   "error": "Py4JJavaError"
+  }
  },
  "queries": {
   "group by all": [
@@ -1543,6 +1723,27 @@
    [
     "1",
     "1"
+   ]
+  ],
+  "to_json di tutte le colonne": [
+   [
+    "{\"arr\":[10,20,30],\"x\":1}"
+   ]
+  ],
+  "to_json di tabella star": [
+   [
+    "{\"arr\":[10,20,30],\"x\":1,\"doppio\":2}"
+   ]
+  ],
+  "to_json di un gruppo": [
+   [
+    "[{\"k\":1,\"v\":\"a\"}]"
+   ]
+  ],
+  "to_json e ritorno con schema_of_json": [
+   [
+    "1",
+    "a"
    ]
   ]
  },
