@@ -1,0 +1,20 @@
+.editor {
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  background: var(--color-elevated);
+}
+
+.editor :global(.cm-editor) {
+  height: 100%;
+}
+
+.editor :global(.cm-editor.cm-focused) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.editor :global(.cm-scroller) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

@@ -1,0 +1,123 @@
+.canvas {
+  height: 100%;
+  overflow: auto;
+  background-color: var(--color-surface);
+  background-image: radial-gradient(var(--color-border) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.graph {
+  position: relative;
+  margin: 0 auto;
+}
+
+.edges {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke-width: 2;
+}
+
+.pending,
+.skipped {
+  --tone: var(--slate-300);
+  --tone-text: var(--color-muted);
+}
+
+.running {
+  --tone: var(--color-primary);
+  --tone-text: var(--color-primary-text);
+}
+
+.done {
+  --tone: var(--color-success);
+  --tone-text: var(--color-success);
+}
+
+.error {
+  --tone: var(--color-error);
+  --tone-text: var(--color-error);
+}
+
+.edges path {
+  stroke: var(--tone);
+}
+
+.node {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--color-text);
+  background: var(--color-elevated);
+  border: 2px solid var(--tone);
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 8%);
+  cursor: pointer;
+}
+
+.source {
+  border-radius: 28px;
+  padding-left: 14px;
+}
+
+.node:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.selected {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px rgb(99 102 241 / 25%);
+}
+
+.icon {
+  flex: none;
+  border-radius: 50%;
+  background: var(--slate-100);
+  fill: none;
+  stroke: var(--tone-text);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.running .icon {
+  animation: spin 0.8s linear infinite;
+}
+
+.text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.name {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .running .icon {
+    animation: none;
+  }
+}
