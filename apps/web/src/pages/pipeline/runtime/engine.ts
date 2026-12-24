@@ -17,6 +17,8 @@ export interface Engine {
   /** Elimina i risultati delle esecuzioni precedenti. */
   clear: () => Promise<void>;
   execute: (node: PipelineNode, context: { ansi: boolean; files: SourceFiles }) => Promise<NodeOutput>;
+  /** Tutte le righe di un nodo già eseguito. */
+  readAll: (node: PipelineNode) => Promise<{ columns: string[]; rows: (string | null)[][] }>;
 }
 
 const quoteName = (name: string) => `"${name.replaceAll('"', '""')}"`;
@@ -42,6 +44,14 @@ export async function createEngine(): Promise<Engine> {
   const rows = async (sql: string): Promise<(string | null)[][]> => {
     const table = await connection.query(sql);
     return table.toArray().map((row: Iterable<[string, string | null]>) => [...row].map(([, value]) => value));
+  };
+
+  const describe = async (table: string) =>
+    (await rows(`SELECT column_name, column_type FROM (DESCRIBE ${table})`)).map(([name, type]) => ({ name: name ?? '', type: toSparkType(type ?? '') }));
+
+  const readRows = async (table: string, columns: { type: string }[], limit?: number) => {
+    const read = await rows(`SELECT CAST(COLUMNS(*) AS VARCHAR) FROM ${table}${limit === undefined ? '' : ` LIMIT ${limit}`}`);
+    return read.map((row) => row.map((value, i) => (value === null ? null : toSparkText(value, columns[i]!.type))));
   };
 
   const readSource = async (node: PipelineNode & { kind: 'source' }, files: SourceFiles, ansi: boolean) => {
@@ -86,16 +96,20 @@ export async function createEngine(): Promise<Engine> {
       const sql = node.kind === 'source' ? await readSource(node, files, ansi) : await translateStep(node.statement, ansi);
       const table = quoteName(node.id);
       await connection.query(`CREATE OR REPLACE TABLE ${table} AS ${sql}`);
-      const described = await rows(`SELECT column_name, column_type FROM (DESCRIBE ${table})`);
+      const columns = await describe(table);
       const [count] = await rows(`SELECT CAST(count(*) AS VARCHAR) FROM ${table}`);
-      const columns = described.map(([name, type]) => ({ name: name ?? '', type: toSparkType(type ?? '') }));
-      const preview = await rows(`SELECT CAST(COLUMNS(*) AS VARCHAR) FROM ${table} LIMIT ${PREVIEW_ROWS}`);
       return {
         columns,
-        rows: preview.map((row) => row.map((value, i) => (value === null ? null : toSparkText(value, columns[i]!.type)))),
+        rows: await readRows(table, columns, PREVIEW_ROWS),
         rowCount: Number(count?.[0] ?? 0),
         executedSql: sql,
       };
+    },
+
+    readAll: async (node) => {
+      const table = quoteName(node.id);
+      const columns = await describe(table);
+      return { columns: columns.map((column) => column.name), rows: await readRows(table, columns) };
     },
   };
 }

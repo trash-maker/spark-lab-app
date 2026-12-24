@@ -4,6 +4,7 @@ import { checkScript, loadGrammar } from '@spark-lab/spark-dialect/grammar';
 import { csvForEngine } from './csv-source';
 import { openCobolSource } from './cobol-source';
 import { describeLayout } from './copybook-view';
+import { outputCsv, sourceContent } from './download';
 import { EXAMPLES, EXAMPLE_SQL } from './example';
 import { mergeIssues } from './issues';
 import { layoutGraph } from './layout';
@@ -151,5 +152,17 @@ describe('mergeIssues', async () => {
     const qualify = 'SELECT 1 AS a QUALIFY row_number() OVER (ORDER BY 1) = 1';
     expect(issues(qualify, '3.5.3').map((i) => i.message)).toEqual(['QUALIFY non è disponibile in Spark 3.5.3. Funziona con Spark 4.3.0.']);
     expect(issues(qualify, '4.3.0')).toEqual([]);
+  });
+});
+
+describe('download', () => {
+  it('ogni sorgente si riscrive nel suo formato', () => {
+    const bytes = Uint8Array.of(0, 0xc1, 0xff);
+    expect(sourceContent(readSourceFile('a.ebc', bytes))).toEqual(bytes);
+    expect(sourceContent(readCsvFile('a.csv', 'id;nome\r\n1;"a;b"\r\n'))).toBe('id;nome\n1;"a;b"\n');
+  });
+
+  it("nell'output null e stringa vuota restano distinti", () => {
+    expect(outputCsv(['a', 'b,c'], [['x "y"', null], ['', '1\n2']])).toBe('a,"b,c"\n"x ""y""",\n"","1\n2"\n');
   });
 });

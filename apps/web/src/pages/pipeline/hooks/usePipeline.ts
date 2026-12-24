@@ -1,26 +1,26 @@
-import { buildPlan, runPipeline, type RunState } from '@spark-lab/pipeline';
+import { buildPlan, runPipeline, type PipelineNode, type RunState } from '@spark-lab/pipeline';
 import { ANSI_BY_DEFAULT, type SparkVersion } from '@spark-lab/spark-dialect';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Engine } from '../runtime/engine';
 import { EXAMPLES, type ExampleId } from '../lib/example';
+import { downloadFile, outputCsv } from '../lib/download';
 import { mergeIssues } from '../lib/issues';
-import { checkSources, readerOf, readSourceFile, sourceStatement, type SourceFile, type SourceFiles } from '../lib/source-files';
+import { checkSources, readerOf, readSourceFile, sameContent, sourceStatement, type SourceFile, type SourceFiles } from '../lib/source-files';
+import type { Workspace } from '../lib/workspace-store';
 import { useSyntaxCheck } from './useSyntaxCheck';
+import { useWorkspace } from './useWorkspace';
 
 type Activity = 'idle' | 'loading' | 'running';
 
-interface Settings {
-  sql: string;
-  version: SparkVersion;
-  ansi: boolean;
-  files: SourceFiles;
-}
-
-const INITIAL: Settings = { sql: EXAMPLES.csv.sql, files: EXAMPLES.csv.files, version: '3.5.3', ansi: ANSI_BY_DEFAULT['3.5.3'] };
+/** Gli esempi riletti dal browser sono copie: si confronta il contenuto. */
+const sameFiles = (a: SourceFiles, b: SourceFiles) => {
+  const names = Object.keys(a);
+  return names.length === Object.keys(b).length && names.every((name) => b[name] !== undefined && sameContent(a[name]!, b[name]));
+};
 
 /** Stato della pagina: script, sorgenti ed esecuzione. Ogni modifica azzera i risultati, che non sarebbero più veri. */
 export function usePipeline() {
-  const [settings, setSettings] = useState<Settings>(INITIAL);
+  const { workspace, setWorkspace, saveState, clear } = useWorkspace();
   const [run, setRun] = useState<RunState>({});
   const [activity, setActivity] = useState<Activity>('idle');
   const [engineError, setEngineError] = useState<string | null>(null);
@@ -28,7 +28,7 @@ export function usePipeline() {
   const controllerRef = useRef<AbortController | null>(null);
   const lastRunRef = useRef<Promise<void>>(Promise.resolve());
 
-  const { sql, version, ansi, files } = settings;
+  const { sql, version, ansi, files } = workspace;
   const plan = useMemo(() => buildPlan(sql, version), [sql, version]);
   const syntax = useSyntaxCheck(sql, version);
   // I problemi si riferiscono all'ultimo testo controllato: mentre si scrive non lampeggiano.
@@ -52,11 +52,11 @@ export function usePipeline() {
   useEffect(() => () => controllerRef.current?.abort(), []);
 
   const change = useCallback(
-    (update: (current: Settings) => Settings) => {
+    (update: (current: Workspace) => Workspace) => {
       reset();
-      setSettings(update);
+      setWorkspace(update);
     },
-    [reset],
+    [reset, setWorkspace],
   );
 
   /** Il motore (circa 15 MB) si scarica alla prima esecuzione; se fallisce si può riprovare. */
@@ -122,8 +122,22 @@ export function usePipeline() {
     [change],
   );
 
+  /** Scarica tutte le righe di uno step, non solo quelle mostrate. */
+  const downloadOutput = useCallback(
+    async (node: PipelineNode) => {
+      try {
+        const { columns, rows } = await (await getEngine()).readAll(node);
+        downloadFile(`${node.name}.csv`, outputCsv(columns, rows));
+      } catch (error) {
+        setEngineError(`Download non riuscito: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    },
+    [getEngine],
+  );
+
   return {
-    ...settings,
+    ...workspace,
+    saveState,
     plan,
     issues,
     /** Vero finché l'ultima modifica non è stata controllata. */
@@ -135,6 +149,17 @@ export function usePipeline() {
     setVersion: useCallback((next: SparkVersion) => change((c) => ({ ...c, version: next, ansi: ANSI_BY_DEFAULT[next] })), [change]),
     setAnsi: useCallback((next: boolean) => change((c) => ({ ...c, ansi: next })), [change]),
     updateFile: useCallback((file: SourceFile) => change((c) => ({ ...c, files: { ...c.files, [file.name]: file } })), [change]),
+    removeFile: useCallback(
+      (name: string) => change((c) => ({ ...c, files: Object.fromEntries(Object.entries(c.files).filter(([key]) => key !== name)) })),
+      [change],
+    ),
+    /** Falso se sullo schermo c'è un esempio intatto: sostituirlo non fa perdere niente. */
+    hasOwnWork: !Object.values(EXAMPLES).some((example) => example.sql === sql && sameFiles(example.files, files)),
+    clearAll: useCallback(() => {
+      reset();
+      clear();
+    }, [clear, reset]),
+    downloadOutput,
     /** Carica un esempio lasciando versione e modalità scelte. */
     loadExample: useCallback((id: ExampleId) => change((c) => ({ ...c, sql: EXAMPLES[id].sql, files: EXAMPLES[id].files })), [change]),
     loadFiles,

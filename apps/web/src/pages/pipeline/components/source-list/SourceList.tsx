@@ -10,9 +10,12 @@ export interface SourceListProps {
   selected: string | null;
   onSelect: (name: string) => void;
   onAddFiles: (files: File[]) => void;
+  onRemove: (name: string) => void;
+  saveNote: string;
+  onClear: () => void;
 }
 
-export function SourceList({ sources, selected, onSelect, onAddFiles }: SourceListProps) {
+export function SourceList({ sources, selected, onSelect, onAddFiles, onRemove, saveNote, onClear }: SourceListProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -27,7 +30,7 @@ export function SourceList({ sources, selected, onSelect, onAddFiles }: SourceLi
       <h2 className={styles.title}>Sorgenti</h2>
       <ul className={styles.list}>
         {sources.map((source) => (
-          <li key={source.name}>
+          <li key={source.name} className={styles.row}>
             <button
               type="button"
               aria-pressed={source.name === selected}
@@ -42,6 +45,11 @@ export function SourceList({ sources, selected, onSelect, onAddFiles }: SourceLi
                 <span className={styles.detail}>{source.detail}</span>
               </span>
             </button>
+            <button type="button" className={styles.remove} aria-label={`Rimuovi ${source.name}`} title="Rimuovi" onClick={() => onRemove(source.name)}>
+              <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 5l14 14M19 5L5 19" />
+              </svg>
+            </button>
           </li>
         ))}
       </ul>
@@ -50,7 +58,15 @@ export function SourceList({ sources, selected, onSelect, onAddFiles }: SourceLi
       </button>
       <input ref={inputRef} type="file" multiple className="srOnly" tabIndex={-1} aria-hidden="true" onChange={handleFile} />
       <p className={styles.hint}>CSV, oppure un file EBCDIC con il suo copybook (.cpy).</p>
-      <p className={styles.note}>I file restano nel browser: nessun dato viene inviato a un server.</p>
+      <div className={styles.note}>
+        <p>Script e file sono salvati in questo browser: nessun dato viene inviato a un server.</p>
+        <p className={styles.saveNote} aria-live="polite">
+          {saveNote}
+        </p>
+        <button type="button" className={styles.clear} onClick={onClear}>
+          Cancella tutto
+        </button>
+      </div>
     </aside>
   );
 }

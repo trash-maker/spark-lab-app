@@ -22,12 +22,16 @@
   list-style: none;
 }
 
+.row {
+  position: relative;
+}
+
 .item {
   width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px;
+  padding: 10px 34px 10px 10px;
   font: inherit;
   text-align: left;
   color: var(--color-text);
@@ -42,6 +46,8 @@
 }
 
 .item:focus-visible,
+.remove:focus-visible,
+.clear:focus-visible,
 .add:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
@@ -117,4 +123,54 @@
   color: var(--color-muted);
   background: var(--slate-100);
   border-radius: 10px;
+}
+
+.note p {
+  margin: 0;
+}
+
+.saveNote:empty {
+  display: none;
+}
+
+.note .saveNote,
+.clear {
+  margin-top: 6px;
+}
+
+.clear {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-error);
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  color: var(--color-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--color-error);
+  background: var(--slate-100);
+}
+
+.remove path {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
 }

@@ -46,6 +46,26 @@
   border-right: 1px solid var(--color-border);
 }
 
+.download {
+  height: 32px;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-elevated);
+  border: 1px solid var(--slate-300);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.download:hover {
+  background: var(--slate-100);
+}
+
+.download:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
 .ansi {
   display: flex;
   align-items: center;

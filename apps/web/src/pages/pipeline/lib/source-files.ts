@@ -35,6 +35,14 @@ export function readCsvFile(name: string, text: string): CsvFile {
   return { kind: 'csv', name, delimiter, rows: parseCsv(text, { delimiter }) };
 }
 
+export function sameContent(a: SourceFile, b: SourceFile): boolean {
+  if (a === b) return true;
+  if (a.kind === 'ebcdic') return b.kind === 'ebcdic' && a.bytes.length === b.bytes.length && a.bytes.every((byte, i) => byte === b.bytes[i]);
+  if (a.kind === 'copybook') return b.kind === 'copybook' && a.text === b.text;
+  if (b.kind !== 'csv' || a.delimiter !== b.delimiter || a.rows.length !== b.rows.length) return false;
+  return a.rows.every((row, i) => row.length === b.rows[i]!.length && row.every((field, k) => field === b.rows[i]![k]));
+}
+
 /** Riconosce il tipo di file dal nome e, se non basta, dal contenuto. */
 export function readSourceFile(name: string, bytes: Uint8Array): SourceFile {
   const extension = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase() ?? '';
