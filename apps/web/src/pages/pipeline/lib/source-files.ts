@@ -25,16 +25,17 @@ export function checkSources(plan: PipelinePlan, files: SourceFiles): SyntaxIssu
   const issues: SyntaxIssue[] = [];
   for (const node of plan.nodes) {
     if (node.kind !== 'source') continue;
-    const { line, name } = node;
-    const { format, options } = node.statement;
+    const { name } = node;
+    const { format, options, line, start, sql } = node.statement;
+    const at = { line, start, end: start + sql.split('\n', 1)[0]!.length };
     if (format !== 'csv') {
-      issues.push({ line, message: `${name}: il formato ${format} non è ancora supportato, per ora si legge solo csv.` });
+      issues.push({ ...at, message: `${name}: il formato ${format} non è ancora supportato, per ora si legge solo csv.` });
       continue;
     }
     const unknown = Object.keys(options).find((key) => !CSV_OPTIONS.includes(key));
-    if (unknown) issues.push({ line, message: `${name}: l'opzione ${unknown} non è ancora supportata.` });
-    if (!options.path) issues.push({ line, message: `${name}: manca l'opzione path.` });
-    else if (!files[fileNameOf(options.path)]) issues.push({ line, message: `${name}: carica il file ${fileNameOf(options.path)}.` });
+    if (unknown) issues.push({ ...at, message: `${name}: l'opzione ${unknown} non è ancora supportata.` });
+    if (!options.path) issues.push({ ...at, message: `${name}: manca l'opzione path.` });
+    else if (!files[fileNameOf(options.path)]) issues.push({ ...at, message: `${name}: carica il file ${fileNameOf(options.path)}.` });
   }
   return issues;
 }

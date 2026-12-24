@@ -1,4 +1,5 @@
 import { sql } from '@codemirror/lang-sql';
+import { lintGutter, setDiagnostics } from '@codemirror/lint';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
@@ -9,11 +10,13 @@ import styles from './SqlEditor.module.css';
 
 export interface SqlEditorProps {
   value: string;
+  /** Problemi da sottolineare nel testo e segnare accanto al numero di riga. */
+  issues: { start: number; end: number; message: string }[];
   onChange: (value: string) => void;
 }
 
 /** Editor Spark SQL (CodeMirror). Componente controllato: `value` in ingresso, `onChange` in uscita. */
-export function SqlEditor({ value, onChange }: SqlEditorProps) {
+export function SqlEditor({ value, issues, onChange }: SqlEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const propsRef = useRef({ value, onChange });
@@ -30,6 +33,7 @@ export function SqlEditor({ value, onChange }: SqlEditorProps) {
         extensions: [
           basicSetup,
           sql({ dialect: sparkDialect, upperCaseKeywords: true }),
+          lintGutter(),
           editorTheme,
           EditorView.contentAttributes.of({ 'aria-label': 'Codice Spark SQL' }),
           EditorView.updateListener.of((update) => {
@@ -56,6 +60,17 @@ export function SqlEditor({ value, onChange }: SqlEditorProps) {
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
     }
   }, [value]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const { length } = view.state.doc;
+    // Nel frattempo il testo può essersi accorciato: il prossimo controllo riallinea le posizioni.
+    const diagnostics = issues
+      .filter(({ start }) => start <= length)
+      .map(({ start, end, message }) => ({ from: start, to: Math.min(end, length), severity: 'error' as const, message }));
+    view.dispatch(setDiagnostics(view.state, diagnostics));
+  }, [issues]);
 
   return <div ref={hostRef} className={styles.editor} />;
 }

@@ -1,7 +1,9 @@
 import { buildPlan } from '@spark-lab/pipeline';
 import { describe, expect, it } from 'vitest';
+import { checkScript, loadGrammar } from '@spark-lab/spark-dialect/grammar';
 import { csvForEngine } from './csv-source';
 import { EXAMPLE_FILES, EXAMPLE_SQL } from './example';
+import { mergeIssues } from './issues';
 import { layoutGraph } from './layout';
 import { checkSources, readCsvFile, sourceStatement } from './source-files';
 import { toSparkType } from './spark-types';
@@ -55,4 +57,26 @@ describe('layoutGraph', () => {
 
 it('converte i tipi DuckDB in tipi Spark', () => {
   expect(['VARCHAR', 'DECIMAL(9,2)', 'INTEGER[]', 'HUGEINT'].map(toSparkType)).toEqual(['string', 'decimal(9,2)', 'array<int>', 'bigint']);
+});
+
+describe('mergeIssues', async () => {
+  const checks = { '3.5.3': await loadGrammar('3.5.3'), '4.3.0': await loadGrammar('4.3.0') };
+  const issues = (sql: string, version: '3.5.3' | '4.3.0') =>
+    mergeIssues(buildPlan(sql, version).issues, { sql, version, errors: checkScript(sql, checks[version]) });
+
+  it("l'esempio non ha problemi", () => {
+    expect([...issues(EXAMPLE_SQL, '3.5.3'), ...issues(EXAMPLE_SQL, '4.3.0')]).toEqual([]);
+  });
+
+  it('indica la posizione nello script, non nella query', () => {
+    const sql = 'SELECT 1;\n\nCREATE TEMP VIEW a AS\nSELECT 1 AS x,, 2 AS y;\nSELECT 2 AS z FORM a';
+    expect(issues(sql, '3.5.3').map(({ line, start, end }) => [line, sql.slice(start, end)])).toEqual([[4, ','], [5, 'FORM']]);
+  });
+
+  it('per ogni istruzione tiene la spiegazione più utile', () => {
+    expect(issues('SELEC 1', '3.5.3').map((i) => i.message)).toEqual(['Errore di sintassi: forse «SELEC» doveva essere SELECT?']);
+    const qualify = 'SELECT 1 AS a QUALIFY row_number() OVER (ORDER BY 1) = 1';
+    expect(issues(qualify, '3.5.3').map((i) => i.message)).toEqual(['QUALIFY non è disponibile in Spark 3.5.3. Funziona con Spark 4.3.0.']);
+    expect(issues(qualify, '4.3.0')).toEqual([]);
+  });
 });

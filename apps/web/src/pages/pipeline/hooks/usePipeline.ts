@@ -3,7 +3,9 @@ import { ANSI_BY_DEFAULT, type SparkVersion } from '@spark-lab/spark-dialect';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Engine } from '../runtime/engine';
 import { EXAMPLE_FILES, EXAMPLE_SQL } from '../lib/example';
+import { mergeIssues } from '../lib/issues';
 import { checkSources, fileNameOf, readCsvFile, sourceStatement, type SourceFiles } from '../lib/source-files';
+import { useSyntaxCheck } from './useSyntaxCheck';
 
 type Activity = 'idle' | 'loading' | 'running';
 
@@ -28,7 +30,16 @@ export function usePipeline() {
 
   const { sql, version, ansi, files } = settings;
   const plan = useMemo(() => buildPlan(sql, version), [sql, version]);
-  const issues = useMemo(() => [...plan.issues, ...checkSources(plan, files)].sort((a, b) => a.line - b.line), [plan, files]);
+  const syntax = useSyntaxCheck(sql, version);
+  // I problemi si riferiscono all'ultimo testo controllato: mentre si scrive non lampeggiano.
+  const checkedPlan = useMemo(
+    () => (syntax.sql === sql && syntax.version === version ? plan : buildPlan(syntax.sql, syntax.version)),
+    [plan, sql, syntax, version],
+  );
+  const issues = useMemo(
+    () => mergeIssues([...checkedPlan.issues, ...checkSources(checkedPlan, files)], syntax),
+    [checkedPlan, files, syntax],
+  );
 
   const reset = useCallback(() => {
     controllerRef.current?.abort();
@@ -118,6 +129,8 @@ export function usePipeline() {
     ...settings,
     plan,
     issues,
+    /** Vero finché l'ultima modifica non è stata controllata. */
+    checking: syntax.checking,
     run,
     activity,
     engineError,

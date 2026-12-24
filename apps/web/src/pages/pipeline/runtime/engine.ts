@@ -2,7 +2,7 @@ import { AsyncDuckDB, VoidLogger, type AsyncDuckDBConnection } from '@duckdb/duc
 import workerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
 import wasmUrl from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import type { NodeOutput, PipelineNode } from '@spark-lab/pipeline';
-import { COMPAT_MACROS, ENGINE_SETTINGS } from '@spark-lab/spark-dialect';
+import { COMPAT_MACROS, ENGINE_SETTINGS, type QueryStatement } from '@spark-lab/spark-dialect';
 import { csvForEngine, csvReadSql } from '../lib/csv-source';
 import type { SourceFiles } from '../lib/source-files';
 import { fileNameOf } from '../lib/source-files';
@@ -54,6 +54,18 @@ export async function createEngine(): Promise<Engine> {
     return csvReadSql(registered, options);
   };
 
+  const translateStep = async ({ query, queryLine }: QueryStatement, ansi: boolean) => {
+    try {
+      return await translator.translate(query, ansi);
+    } catch (error) {
+      // La sintassi è già stata controllata con la grammatica di Spark: qui il limite è del traduttore.
+      const message = error instanceof Error ? error.message : String(error);
+      const line = /Line (\d+), Col/.exec(message)?.[1];
+      const where = line ? ` (riga ${queryLine + Number(line) - 1})` : '';
+      throw new Error(`Spark accetta questa query, ma Spark Lab non sa ancora tradurla${where}.\n\n${message.replace(/ Line \d+, Col: \d+\./, '')}`);
+    }
+  };
+
   return {
     clear: async () => {
       const tables = await rows('SELECT table_name FROM duckdb_tables()');
@@ -61,7 +73,7 @@ export async function createEngine(): Promise<Engine> {
     },
 
     execute: async (node, { ansi, files }) => {
-      const sql = node.kind === 'source' ? await readSource(node, files) : await translator.translate(node.statement.query, ansi);
+      const sql = node.kind === 'source' ? await readSource(node, files) : await translateStep(node.statement, ansi);
       const table = quoteName(node.id);
       await connection.query(`CREATE OR REPLACE TABLE ${table} AS ${sql}`);
       const columns = await rows(`SELECT column_name, column_type FROM (DESCRIBE ${table})`);
