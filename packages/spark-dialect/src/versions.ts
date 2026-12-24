@@ -1,4 +1,4 @@
-import { isSymbol, isWord, lineAt, tokenize, type Token } from './tokens';
+import { findUnclosedComment, isSymbol, isWord, lineAt, tokenize, type Token } from './tokens';
 
 export const SPARK_VERSIONS = ['3.5.3', '4.3.0'] as const;
 export type SparkVersion = (typeof SPARK_VERSIONS)[number];
@@ -8,6 +8,9 @@ export const ANSI_BY_DEFAULT: Record<SparkVersion, boolean> = { '3.5.3': false, 
 
 export interface SyntaxIssue {
   line: number;
+  /** Intervallo da evidenziare nello script. */
+  start: number;
+  end: number;
   message: string;
 }
 
@@ -39,14 +42,18 @@ const FEATURES: Feature[] = [
 export function checkSyntax(sql: string, version: SparkVersion): SyntaxIssue[] {
   const tokens = tokenize(sql);
   const issues: SyntaxIssue[] = [];
+  const comment = findUnclosedComment(sql);
+  if (comment !== null) {
+    issues.push({ line: lineAt(sql, comment), start: comment, end: comment + 2, message: 'Il commento aperto con /* non viene chiuso.' });
+  }
   tokens.forEach((token, i) => {
     for (const feature of FEATURES) {
       if (!feature.matches(tokens, i)) continue;
-      const line = lineAt(sql, token.start);
+      const at = { line: lineAt(sql, token.start), start: token.start, end: token.end };
       if (feature.since4 && version === '3.5.3') {
-        issues.push({ line, message: `${feature.name} non è disponibile in Spark 3.5.3. Funziona con Spark 4.3.0.` });
+        issues.push({ ...at, message: `${feature.name} non è disponibile in Spark 3.5.3. Funziona con Spark 4.3.0.` });
       } else if (!feature.supported) {
-        issues.push({ line, message: `${feature.name} non è ancora supportato da Spark Lab.` });
+        issues.push({ ...at, message: `${feature.name} non è ancora supportato da Spark Lab.` });
       }
     }
   });

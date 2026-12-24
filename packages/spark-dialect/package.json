@@ -3,11 +3,24 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./translate.py": "./python/translate.py", "./sqlglot.whl": "./vendor/sqlglot-30.41.0-py3-none-any.whl" },
+  "exports": {
+    ".": "./src/index.ts", "./grammar": "./src/grammar.ts",
+    "./translate.py": "./python/translate.py",
+    "./sqlglot.whl": "./vendor/sqlglot-30.41.0-py3-none-any.whl"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
-  "dependencies": {},
-  "devDependencies": { "@spark-lab/tsconfig": "*", "typescript": "^5.9.0", "vitest": "^5.1.0", "@duckdb/duckdb-wasm": "1.32.0", "@types/node": "^22.20.8", "pyodide": "314.0.8" }
+  "dependencies": {
+    "antlr4": "^4.13.2"
+  },
+  "devDependencies": {
+    "@duckdb/duckdb-wasm": "1.32.0",
+    "@spark-lab/tsconfig": "*",
+    "@types/node": "^22.20.8",
+    "pyodide": "314.0.8",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.0"
+  }
 }

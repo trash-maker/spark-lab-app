@@ -1,4 +1,4 @@
-"""Rigenera i risultati attesi eseguendo cases.json su uno Spark vero.
+"""Rigenera i risultati attesi eseguendo cases.json e syntax.json su uno Spark vero.
 
 Serve Java 17 e, per ogni versione, un ambiente con quel pyspark:
 
@@ -15,6 +15,7 @@ from pathlib import Path
 from pyspark.sql import SparkSession
 
 HERE = Path(__file__).parent
+SYNTAX = json.loads((HERE / "syntax.json").read_text(encoding="utf-8"))
 CASES = json.loads((HERE / "cases.json").read_text(encoding="utf-8"))
 
 spark = (
@@ -37,12 +38,24 @@ def run(sql):
         return {"error": code.group(1) if code else type(error).__name__}
 
 
+def parse(sql):
+    """None se Spark accetta la sintassi, altrimenti [riga, colonna] dell'errore."""
+    try:
+        spark._jsparkSession.sessionState().sqlParser().parsePlan(sql)
+        return None
+    except Exception as error:
+        line, unit, column = re.search(r"line (\d+), (pos|position) (\d+)", str(error)).groups()
+        # Spark conta le colonne da 0 quando scrive "pos" e da 1 quando scrive "position".
+        return [int(line), int(column) - (unit == "position")]
+
+
 spark.sql(CASES["setup"]).createOrReplaceTempView("t")
 spark.sql("SELECT array(10, 20, 30) AS arr, 1 AS x").createOrReplaceTempView("e")
 
 expected = {
     "expressions": {e: run(f"SELECT {e} AS v FROM e") for e in CASES["expressions"]},
     "queries": {name: run(sql) for name, sql in CASES["queries"].items()},
+    "syntax": {sql: parse(sql) for sql in SYNTAX["queries"]},
 }
 target = HERE / f"expected-{spark.version}.json"
 target.write_text(json.dumps(expected, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

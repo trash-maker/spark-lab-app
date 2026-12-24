@@ -3,7 +3,15 @@ import { isSymbol, isWord, lineAt, tokenize, type Token } from './tokens';
 interface StatementBase {
   /** Riga (da 1) in cui inizia l'istruzione. */
   line: number;
+  /** Posizione nello script in cui inizia l'istruzione. */
+  start: number;
   sql: string;
+}
+
+/** Intervallo nello script. */
+export interface TextRange {
+  start: number;
+  end: number;
 }
 
 /** `CREATE TEMP VIEW nome USING formato OPTIONS (…)` */
@@ -20,8 +28,12 @@ export interface QueryStatement extends StatementBase {
   kind: 'query';
   name: string | null;
   query: string;
+  /** Riga dello script in cui inizia la query: per una vista è dopo AS. */
+  queryLine: number;
   /** Tabelle e viste lette da FROM e JOIN, in minuscolo. */
   reads: string[];
+  /** Dove compare per la prima volta ogni nome di `reads`. */
+  readsAt: Record<string, TextRange>;
 }
 
 export interface UnsupportedStatement extends StatementBase {
@@ -42,7 +54,7 @@ export function parseScript(script: string): Statement[] {
     const first = current[0];
     if (first) {
       const sql = script.slice(first.start, current[current.length - 1]!.end);
-      statements.push(parseStatement(current, script, { line: lineAt(script, first.start), sql }));
+      statements.push(parseStatement(current, script, { line: lineAt(script, first.start), start: first.start, sql }));
     }
     current = [];
   };
@@ -59,7 +71,7 @@ function parseStatement(tokens: Token[], script: string, base: StatementBase): S
   const end = tokens[tokens.length - 1]!.end;
 
   if (isWord(tokens[0], ...QUERY_START) || isSymbol(tokens[0], '(')) {
-    return { ...base, kind: 'query', name: null, query: base.sql, reads: findReads(tokens) };
+    return { ...base, kind: 'query', name: null, query: base.sql, queryLine: base.line, ...findReads(tokens) };
   }
   if (!isWord(tokens[0], 'CREATE')) {
     return unsupported(`L'istruzione ${tokens[0]!.text.toUpperCase()} non è ancora supportata.`);
@@ -83,7 +95,7 @@ function parseStatement(tokens: Token[], script: string, base: StatementBase): S
   if (isWord(tokens[i], 'AS')) {
     const body = tokens.slice(i + 1);
     if (!body[0]) return unsupported('Manca la query dopo AS.');
-    return { ...base, kind: 'query', name, query: script.slice(body[0].start, end), reads: findReads(body) };
+    return { ...base, kind: 'query', name, query: script.slice(body[0].start, end), queryLine: lineAt(script, body[0].start), ...findReads(body) };
   }
   if (isWord(tokens[i], 'USING')) {
     const format = tokens[i + 1];
@@ -125,7 +137,7 @@ function parseOptions(tokens: Token[]): Record<string, string> | null {
 }
 
 /** Nomi letti da una query: quelli dopo FROM e JOIN, anche separati da virgola, esclusi i CTE. */
-function findReads(tokens: Token[]): string[] {
+function findReads(tokens: Token[]): Pick<QueryStatement, 'reads' | 'readsAt'> {
   const ctes = new Set<string>();
   if (isWord(tokens[0], 'WITH')) {
     tokens.forEach((token, i) => {
@@ -137,7 +149,7 @@ function findReads(tokens: Token[]): string[] {
     });
   }
 
-  const reads = new Set<string>();
+  const reads = new Map<string, TextRange>();
   // Per ogni livello di parentesi: siamo dentro un elenco FROM?
   const inFrom: boolean[] = [false];
   const functions: boolean[] = [false];
@@ -159,8 +171,9 @@ function findReads(tokens: Token[]): string[] {
       inFrom[level] = false;
     }
     if (inFrom[level] && isName(token) && (isWord(previous, 'FROM', 'JOIN') || isSymbol(previous, ',')) && !isSymbol(tokens[i + 1], '(')) {
-      reads.add(token.value.toLowerCase());
+      const name = token.value.toLowerCase();
+      if (!reads.has(name) && !ctes.has(name)) reads.set(name, { start: token.start, end: token.end });
     }
   });
-  return [...reads].filter((name) => !ctes.has(name));
+  return { reads: [...reads.keys()], readsAt: Object.fromEntries(reads) };
 }
