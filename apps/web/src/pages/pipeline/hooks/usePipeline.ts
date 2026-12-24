@@ -24,6 +24,7 @@ export function usePipeline() {
   const [run, setRun] = useState<RunState>({});
   const [activity, setActivity] = useState<Activity>('idle');
   const [engineError, setEngineError] = useState<string | null>(null);
+  const [loadProblems, setLoadProblems] = useState<string[]>([]);
   const engineRef = useRef<Promise<Engine> | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const lastRunRef = useRef<Promise<void>>(Promise.resolve());
@@ -111,7 +112,14 @@ export function usePipeline() {
   /** Aggiunge i file e, per quelli che lo script non legge ancora, l'istruzione di lettura. */
   const loadFiles = useCallback(
     async (added: File[]) => {
-      const loaded = await Promise.all(added.map(async (file) => readSourceFile(file.name, new Uint8Array(await file.arrayBuffer()))));
+      const results = await Promise.allSettled(added.map(async (file) => readSourceFile(file.name, new Uint8Array(await file.arrayBuffer()))));
+      const loaded = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+      setLoadProblems(
+        results.flatMap((result, i) =>
+          result.status === 'rejected' ? [`${added[i]!.name}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}.`] : [],
+        ),
+      );
+      if (loaded.length === 0) return;
       change((current) => {
         const files = { ...current.files, ...Object.fromEntries(loaded.map((file) => [file.name, file])) };
         const plan = buildPlan(current.sql, current.version);
@@ -145,6 +153,9 @@ export function usePipeline() {
     run,
     activity,
     engineError,
+    /** File scelti che non si è riusciti ad aprire. */
+    loadProblems,
+    dismissLoadProblems: useCallback(() => setLoadProblems([]), []),
     setSql: useCallback((next: string) => change((c) => ({ ...c, sql: next })), [change]),
     setVersion: useCallback((next: SparkVersion) => change((c) => ({ ...c, version: next, ansi: ANSI_BY_DEFAULT[next] })), [change]),
     setAnsi: useCallback((next: boolean) => change((c) => ({ ...c, ansi: next })), [change]),

@@ -6,10 +6,12 @@ import { openCobolSource } from './cobol-source';
 import { describeLayout } from './copybook-view';
 import { outputCsv, sourceContent } from './download';
 import { EXAMPLES, EXAMPLE_SQL } from './example';
+import { asCsv, asTextTable } from './file-source';
 import { mergeIssues } from './issues';
 import { layoutGraph } from './layout';
 import { describeRecord, editField, editRecord, listRecords } from './record-view';
-import { checkSources, readCsvFile, readerOf, readSourceFile, sourceStatement, type SourceFile, type SourceFiles } from './source-files';
+import { checkSources, keepLineEndings, readCsvFile, readerOf, readSourceFile, sourceStatement, type ParquetFile, type SourceFile, type SourceFiles } from './source-files';
+import { addRow, describeColumns, describeRows, editCell, removeRow } from './table-view';
 import { toSparkType } from './spark-types';
 
 describe('csvForEngine', () => {
@@ -37,7 +39,7 @@ describe('sorgenti', () => {
   });
 
   it('segnala file, formati e opzioni che non può leggere', () => {
-    const plan = buildPlan("CREATE VIEW a USING csv OPTIONS (path 'x.csv', mode 'FAILFAST'); CREATE VIEW b USING parquet OPTIONS (path 'b')", '3.5.3');
+    const plan = buildPlan("CREATE VIEW a USING csv OPTIONS (path 'x.csv', mode 'FAILFAST'); CREATE VIEW b USING avro OPTIONS (path 'b')", '3.5.3');
     expect(checkSources(plan, {})).toHaveLength(3);
   });
 
@@ -59,12 +61,17 @@ describe('file EBCDIC', () => {
   };
   const withBytes = (bytes: Uint8Array) => open({ ...files, 'conti.ebc': { kind: 'ebcdic', name: 'conti.ebc', bytes } });
 
-  it('si riconosce il tipo di file', () => {
-    const kind = (name: string, text: string) => readSourceFile(name, new TextEncoder().encode(text)).kind;
-    expect(kind('A.CPY', '')).toBe('copybook');
-    expect(kind('a.txt', '       01  R.\n           05  A PIC X.\n')).toBe('copybook');
-    expect(kind('a.txt', 'a;b\n')).toBe('csv');
-    expect(kind('movimenti', 'a;b\n')).toBe('ebcdic');
+  it('si riconosce il tipo di file', async () => {
+    const kind = async (name: string, content: string | number[]) =>
+      (await readSourceFile(name, typeof content === 'string' ? new TextEncoder().encode(content) : Uint8Array.from(content))).kind;
+    expect(await kind('A.CPY', '')).toBe('copybook');
+    expect(await kind('a.txt', '       01  R.\n           05  A PIC X.\n')).toBe('copybook');
+    expect(await kind('a.txt', 'a;b\n1;2\n')).toBe('csv');
+    expect(await kind('a.txt', 'Ciao, come va?\nBene.\n')).toBe('text');
+    expect(await kind('perché.txt', [0x70, 0xe9, 0x0a])).toBe('text');
+    expect(await kind('app.log', 'a;b\n1;2\n')).toBe('text');
+    expect(await kind('movimenti', [0xc1, 0xc2, 0x40, 0xf1])).toBe('ebcdic');
+    expect(await kind('movimenti', [0x40, 0x40, 0x00, 0x0c])).toBe('ebcdic');
   });
 
   it('caricandolo si propone la lettura giusta', () => {
@@ -131,6 +138,7 @@ it('converte i tipi DuckDB in tipi Spark', () => {
   expect(toSparkType('STRUCT(A VARCHAR, "B, C" DECIMAL(9,2), D STRUCT(E INTEGER, F BLOB)[])[]')).toBe(
     'array<struct<A:string,B, C:decimal(9,2),D:array<struct<E:int,F:binary>>>>',
   );
+  expect(toSparkType('MAP(VARCHAR, STRUCT(A INTEGER, B MAP(INTEGER, DATE))[])')).toBe('map<string,array<struct<A:int,B:map<int,date>>>>');
 });
 
 describe('mergeIssues', async () => {
@@ -155,11 +163,77 @@ describe('mergeIssues', async () => {
   });
 });
 
+describe('testo', () => {
+  const file: SourceFile = { kind: 'text', name: 'a.log', text: 'a;b\r\n1;2\r\n' };
+
+  it('un file si legge sia come testo sia come CSV', async () => {
+    const csv = readCsvFile('a.csv', 'a;b\n1;"2"\n');
+    expect(asTextTable(csv, {})?.rows).toEqual([['a;b'], ['1;"2"']]);
+    expect(asTextTable({ ...csv, rows: [['a']], text: undefined }, {})?.rows).toEqual([['a']]);
+    expect(asCsv(file)?.rows).toEqual([['a', 'b'], ['1', '2']]);
+    const plan = buildPlan("CREATE VIEW a USING csv OPTIONS (path 'a.log', sep ';'); CREATE VIEW b USING text OPTIONS (path 'a.log', wholetext 'true')", '3.5.3');
+    expect(checkSources(plan, { 'a.log': file })).toEqual([]);
+  });
+
+  it('le opzioni sbagliate sono segnalate', () => {
+    const problems = (query: string) => checkSources(buildPlan(query, '3.5.3'), { 'a.log': file }).map((issue) => issue.message);
+    expect(problems("CREATE VIEW a USING text OPTIONS (path 'a.log', wholetext 'sì')")).toEqual(["a: l'opzione wholetext vuole true o false."]);
+    expect(problems("CREATE VIEW a USING text OPTIONS (path 'a.log', encoding 'latin1')")[0]).toContain('encoding non è ancora supportata');
+    expect(problems("CREATE VIEW a USING parquet OPTIONS (path 'a.log')")).toEqual(['a: a.log non è un file Parquet.']);
+  });
+
+  it('modificandolo restano le sue interruzioni di riga', () => {
+    expect(keepLineEndings('a\r\nb', 'a\nc\n')).toBe('a\r\nc\r\n');
+    expect(keepLineEndings('a\nb', 'a\nc')).toBe('a\nc');
+  });
+});
+
+describe('Parquet', () => {
+  const file = EXAMPLES.parquet.files['vendite.parquet'] as ParquetFile;
+  const column = (name: string) => file.columns.findIndex((c) => c.name === name);
+
+  it('le celle si controllano con il tipo della colonna', () => {
+    const edit = (name: string, text: string) => {
+      const result = editCell(file, 0, column(name), text);
+      return result.ok ? result.file.rows[0]![column(name)] : result.problem;
+    };
+    expect(edit('prezzo', '7.5')).toBe('7.50');
+    expect(edit('prezzo', '7.555')).toBe('al massimo 2 decimali');
+    expect(edit('quantita', '3000000000')).toBe('il numero non entra in un int');
+    expect(edit('quando', '2026-02-30')).toBe('scrivi data e ora come 2026-12-31 18:30:00');
+    expect(edit('quando', '2026-02-28 08:05')).toBe('2026-02-28 08:05:00');
+    expect([edit('quantita', ''), edit('cliente', ''), edit('cliente', 'null')]).toEqual([null, '', null]);
+  });
+
+  it('un file modificato si scarica e si riapre uguale', async () => {
+    const edited = removeRow(addRow(file), 1);
+    const reopened = await readSourceFile('b', (await sourceContent(edited)) as Uint8Array);
+    expect(reopened).toMatchObject({ kind: 'parquet', columns: file.columns, rows: edited.rows });
+    expect(await sourceContent(reopened)).toBe((reopened as ParquetFile).bytes);
+  });
+
+  it('un file rovinato dà un errore', async () => {
+    await expect(readSourceFile('a.parquet', Uint8Array.of(1, 2, 3))).rejects.toThrow('non è un file Parquet leggibile');
+  });
+
+  it('caricandolo si propone la lettura', () => {
+    const plan = buildPlan(sourceStatement(file)!, '3.5.3');
+    expect([...plan.issues, ...checkSources(plan, EXAMPLES.parquet.files)]).toEqual([]);
+  });
+
+  it('i valori annidati si vedono', () => {
+    expect(describeRows(file, 2)[1]!.at(-1)).toEqual({ text: '[negozio, omaggio]', isNull: false });
+    expect(describeColumns(file).at(-1)).toEqual({ name: 'etichette', type: 'array<string>', editable: false });
+  });
+});
+
 describe('download', () => {
-  it('ogni sorgente si riscrive nel suo formato', () => {
+  it('ogni sorgente si riscrive nel suo formato', async () => {
     const bytes = Uint8Array.of(0, 0xc1, 0xff);
-    expect(sourceContent(readSourceFile('a.ebc', bytes))).toEqual(bytes);
-    expect(sourceContent(readCsvFile('a.csv', 'id;nome\r\n1;"a;b"\r\n'))).toBe('id;nome\n1;"a;b"\n');
+    expect(await sourceContent(await readSourceFile('a.ebc', bytes))).toEqual(bytes);
+    const csv = readCsvFile('a.csv', 'id;nome\r\n1;"a"\r\n');
+    expect(await sourceContent(csv)).toBe('id;nome\r\n1;"a"\r\n');
+    expect(await sourceContent({ ...csv, text: undefined })).toBe('id;nome\n1;a\n');
   });
 
   it("nell'output null e stringa vuota restano distinti", () => {

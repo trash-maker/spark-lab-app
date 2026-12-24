@@ -4,13 +4,18 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./parquet": "./src/parquet/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
-  "dependencies": {},
+  "dependencies": {
+    "hyparquet": "^1.35.3",
+    "hyparquet-compressors": "^1.1.5",
+    "hyparquet-writer": "^0.18.12"
+  },
   "devDependencies": {
     "@spark-lab/tsconfig": "*",
     "@types/node": "^22.20.8",

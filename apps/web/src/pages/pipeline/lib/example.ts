@@ -1,4 +1,5 @@
 import { EBCDIC_EXAMPLE_FILES, EBCDIC_EXAMPLE_SQL } from './example-ebcdic';
+import { PARQUET_EXAMPLE_FILES, PARQUET_EXAMPLE_SQL } from './example-parquet';
 import { readCsvFile, type SourceFiles } from './source-files';
 
 // Dati inventati.
@@ -75,6 +76,7 @@ export interface Example {
 export const EXAMPLES = {
   csv: { label: 'Esempio CSV', sql: EXAMPLE_SQL, files: EXAMPLE_FILES },
   ebcdic: { label: 'Esempio EBCDIC', sql: EBCDIC_EXAMPLE_SQL, files: EBCDIC_EXAMPLE_FILES },
+  parquet: { label: 'Esempio Parquet', sql: PARQUET_EXAMPLE_SQL, files: PARQUET_EXAMPLE_FILES },
 } satisfies Record<string, Example>;
 
 export type ExampleId = keyof typeof EXAMPLES;

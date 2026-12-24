@@ -1,22 +1,8 @@
+import type { Column, ColumnType, Value } from '../columns';
 import { findField, type Copybook, type ElementaryField, type Field } from './copybook';
 import type { CobolOptions } from './options';
 import { countOccurs, occursCount, splitRecords, type RecordSplit } from './records';
 import { decodeValue, integerBits } from './values';
-
-/** Tipo di colonna, senza legami con un motore SQL. */
-export type ColumnType =
-  | { kind: 'string' | 'int' | 'bigint' | 'float' | 'double' | 'binary' }
-  | { kind: 'decimal'; precision: number; scale: number }
-  | { kind: 'array'; element: ColumnType }
-  | { kind: 'struct'; fields: Column[] };
-
-export interface Column {
-  name: string;
-  type: ColumnType;
-}
-
-/** Testo per i valori semplici, liste per array e struct (i campi nell'ordine dello schema). */
-export type Value = string | null | Value[];
 
 /** Un campo elementare trovato in un record. */
 export interface FieldReading {

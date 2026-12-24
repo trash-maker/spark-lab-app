@@ -1,10 +1,14 @@
-import { formatCsv } from '@spark-lab/sources';
+import { fileText } from './file-source';
 import type { SourceFile } from './source-files';
 
-/** Il contenuto di una sorgente nel suo formato: di un EBCDIC, gli stessi byte del file. */
-export function sourceContent(file: SourceFile): string | Uint8Array {
-  if (file.kind === 'csv') return formatCsv(file.rows, file);
-  return file.kind === 'copybook' ? file.text : file.bytes;
+/** Il contenuto di una sorgente nel suo formato. Se non è stata modificata è quello caricato. */
+export async function sourceContent(file: SourceFile): Promise<string | Uint8Array> {
+  if (file.kind === 'csv' || file.kind === 'text') return fileText(file);
+  if (file.kind === 'copybook') return file.text;
+  if (file.kind === 'ebcdic') return file.bytes;
+  if (file.bytes) return file.bytes;
+  const { writeParquet } = await import('@spark-lab/sources/parquet');
+  return writeParquet(file);
 }
 
 /** L'output di uno step in CSV. Come in Spark, null è un campo vuoto e la stringa vuota è "". */

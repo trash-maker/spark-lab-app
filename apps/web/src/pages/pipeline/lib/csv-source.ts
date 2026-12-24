@@ -15,7 +15,7 @@ const isTrue = (value: string | undefined) => value?.toLowerCase() === 'true';
 export function csvForEngine(file: CsvFile, options: Options): string {
   const separator = options.sep ?? options.delimiter ?? ',';
   const rows =
-    separator === file.delimiter ? file.rows : parseCsv(formatCsv(file.rows, file), { delimiter: separator });
+    separator === file.delimiter ? file.rows : parseCsv(file.text ?? formatCsv(file.rows, file), { delimiter: separator });
   const first = rows[0] ?? [];
   // Senza intestazione Spark chiama le colonne _c0, _c1, …; usa gli stessi nomi per quelle vuote.
   const header = first.map((name, i) => (isTrue(options.header) && name !== '' ? name : `_c${i}`));
