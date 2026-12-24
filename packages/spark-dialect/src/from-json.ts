@@ -1,11 +1,16 @@
 import { floatText, type Column, type ColumnType, type Value } from '@spark-lab/sources';
 import { parseSparkDate, parseSparkDays, parseSparkLocalTimestamp, parseSparkTimestamp, secondsToTimestamp } from './datetime';
+import { datePattern } from './date-pattern';
 import { valueText } from './engine-values';
 import { copy, JsonError, Reader } from './json-reader';
 
 interface JsonOptions {
   /** Fermarsi sulle date sbagliate che Spark 2 accettava, come Spark 3. */
   legacyDateErrors: boolean;
+  /** I formati di Java indicati nelle opzioni; senza, valgono quelli standard. */
+  dateFormat?: string;
+  timestampFormat?: string;
+  timestampNtzFormat?: string;
 }
 
 /** Cosa serve per leggere una riga: lo prepara `translate.py` dallo schema e dalle opzioni. */
@@ -212,12 +217,29 @@ const NON_NUMERIC: Record<string, string> = {
 const LEGACY_DATE = /^\s*\d+-\d+-\d+/;
 const LEGACY_TIMESTAMP = /^\s*\d+-\d+-\d+ \d+:\d+:\d+/;
 
-const legacyError = (text: string) =>
+const legacyError = (text: string, format?: string) =>
   new Error(
-    `[INCONSISTENT_BEHAVIOR_CROSS_VERSION] "${text.slice(0, 100)}" non è una data valida, ma Spark 2 l'avrebbe letta lo stesso: Spark 3 ferma la query. Leggi il campo come STRING, oppure usa Spark 4, che dà NULL.`,
+    `[INCONSISTENT_BEHAVIOR_CROSS_VERSION] "${text.slice(0, 100)}" ${format === undefined ? 'non è una data valida' : `non segue il formato ${format}`}, ma Spark 2 l'avrebbe letta lo stesso: Spark 3 ferma la query. Leggi il campo come STRING, oppure usa Spark 4, che dà NULL.`,
   );
 
+const FORMAT_OPTIONS = { date: 'dateFormat', timestamp: 'timestampFormat', timestamp_ntz: 'timestampNtzFormat' } as const;
+
+function readFormatted(text: string, kind: keyof typeof FORMAT_OPTIONS, format: string, options: JsonOptions): Value {
+  if (text === '') throw new JsonError();
+  const pattern = datePattern(format);
+  const value = kind === 'date' ? pattern.date(text) : pattern.timestamp(text, kind === 'timestamp');
+  if (value !== null) return value;
+  // Un fuso di troppo dà sempre null: Spark non prova con il formato vecchio.
+  const isZoneError = kind === 'timestamp_ntz' && pattern.hasZone(text);
+  if (options.legacyDateErrors && !isZoneError && pattern.wasAccepted(text, kind === 'date' ? Infinity : 294_246)) throw legacyError(text, format);
+  throw new JsonError();
+}
+
 function readText(text: string, type: ColumnType, options: JsonOptions): Value {
+  if (type.kind === 'date' || type.kind === 'timestamp' || type.kind === 'timestamp_ntz') {
+    const format = options[FORMAT_OPTIONS[type.kind]];
+    if (format !== undefined) return readFormatted(text, type.kind, format, options);
+  }
   let value: string | null = null;
   switch (type.kind) {
     case 'float':

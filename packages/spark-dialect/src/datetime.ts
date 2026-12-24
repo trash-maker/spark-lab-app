@@ -1,13 +1,13 @@
 const DAY = 86_400_000;
 
 /** Un giorno del calendario in millisecondi dal 1970, oppure null se non esiste. */
-function dayStart(year: number, month: number, day: number): number | null {
+export function dayStart(year: number, month: number, day: number): number | null {
   const date = new Date(0);
   date.setUTCFullYear(year, month - 1, day);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date.getTime() : null;
 }
 
-function isoDate(time: number): string {
+export function dateText(time: number): string {
   const date = new Date(time);
   if (Number.isNaN(date.getTime()) || date.getUTCFullYear() < 1) throw new Error('Le date prima dell’anno 1 o dopo il 275760 non sono supportate.');
   return date.toISOString().split('T')[0]!.replace(/^\+0*/, '');
@@ -21,12 +21,12 @@ const TIME = /^(\d{1,2})(?::(\d{1,2})(?::(\d{1,2})(?:\.(\d*))?(.*))?)?$/s;
 export function parseSparkDate(text: string): string | null {
   const [, year, month = '1', day = '1'] = DATE.exec(text.trim()) ?? [];
   const time = year === undefined ? null : dayStart(Number(year), Number(month), Number(day));
-  return time === null ? null : isoDate(time);
+  return time === null ? null : dateText(time);
 }
 
 /** Una data scritta come numero di giorni dal 1970: un'eredità delle prime versioni che Spark legge ancora. */
 export function parseSparkDays(text: string): string | null {
-  return /^[+-]?\d+$/.test(text) && Math.abs(Number(text)) < 2 ** 31 ? isoDate(Number(text) * DAY) : null;
+  return /^[+-]?\d+$/.test(text) && Math.abs(Number(text)) < 2 ** 31 ? dateText(Number(text) * DAY) : null;
 }
 
 /** Un istante come lo accetta Spark, riportato a UTC. Solo l'ora vuol dire oggi. */
@@ -34,7 +34,7 @@ export function parseSparkTimestamp(text: string, today = Date.now()): string | 
   const trimmed = text.trim();
   const onlyTime = /^T?(\d{1,2}:.*)$/s.exec(trimmed)?.[1];
   if (onlyTime === undefined) return parseLocal(trimmed, true);
-  return parseLocal(`${isoDate(today)} ${onlyTime}`, true);
+  return parseLocal(`${dateText(today)} ${onlyTime}`, true);
 }
 
 /** Come parseSparkTimestamp, ma senza fuso: serve la data, e un fuso è un errore. */
@@ -63,7 +63,7 @@ const SHORT_ZONES: Record<string, string> = {
 };
 
 /** I millisecondi di anticipo su UTC di Z, UTC, GMT+1, +01:00, Europe/Rome…; null se il fuso non esiste. */
-function zoneOffset(zone: string, local: number): number | null {
+export function zoneOffset(zone: string, local: number): number | null {
   if (/^(Z|UTC|GMT|UT)?$/.test(zone)) return 0;
   const [, sign, hours, minutes = '0', seconds = '0'] = /^(?:UTC|GMT|UT)?([+-])(\d{1,2})(?::?(\d{1,2})(?::?(\d{2}))?)?$/.exec(zone) ?? [];
   if (hours !== undefined) {
@@ -97,10 +97,10 @@ function zoneOffset(zone: string, local: number): number | null {
   }
 }
 
-function timestampText(micros: bigint): string {
+export function timestampText(micros: bigint): string {
   const fraction = ((micros % 1_000_000n) + 1_000_000n) % 1_000_000n;
   const time = Number((micros - fraction) / 1000n);
-  const date = isoDate(time);
+  const date = dateText(time);
   const clock = new Date(time).toISOString().split('T')[1]!.slice(0, 8);
   return `${date} ${clock}${fraction ? `.${String(fraction).padStart(6, '0').replace(/0+$/, '')}` : ''}`;
 }
