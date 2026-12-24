@@ -8,6 +8,8 @@ import styles from './ResultPanel.module.css';
 export interface ResultPanelProps {
   node: PipelineNode | null;
   state: NodeState | undefined;
+  /** Scarica tutte le righe dello step. */
+  onDownload: () => void;
 }
 
 const TABS = [
@@ -16,7 +18,7 @@ const TABS = [
   { id: 'sql', label: 'SQL eseguito' },
 ];
 
-export function ResultPanel({ node, state }: ResultPanelProps) {
+export function ResultPanel({ node, state, onDownload }: ResultPanelProps) {
   const [tab, setTab] = useState('output');
   const output = state?.status === 'done' ? state.output : null;
 
@@ -29,6 +31,11 @@ export function ResultPanel({ node, state }: ResultPanelProps) {
             {formatRows(output.rowCount)}
             {output.rows.length < output.rowCount && `, prime ${output.rows.length}`}
           </span>
+        )}
+        {output && (
+          <button type="button" className={styles.download} onClick={onDownload}>
+            Scarica CSV
+          </button>
         )}
       </TabBar>
       <div className={styles.body}>
@@ -67,7 +74,7 @@ export function ResultPanel({ node, state }: ResultPanelProps) {
   );
 }
 
-function Message({ node, state }: ResultPanelProps) {
+function Message({ node, state }: Pick<ResultPanelProps, 'node' | 'state'>) {
   if (state?.status === 'error') {
     return (
       <pre className={`${styles.code} ${styles.error}`} role="alert">

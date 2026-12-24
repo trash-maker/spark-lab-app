@@ -59,6 +59,14 @@ CREATE TEMP VIEW conti USING cobol OPTIONS (
 - **Modifica**: ogni valore si riscrive nei byte del suo campo; i record si duplicano e si eliminano. I contatori che spostano i campi successivi e le lunghezze dei record sono in sola lettura.
 - Un'opzione di Cobrix non gestita è segnalata, non ignorata.
 
+## Salvataggio e download
+
+- Script, sorgenti, versione e modalità si salvano da soli nel browser (IndexedDB) e si ritrovano riaprendo l'app. Niente va a un server.
+- **Cancella tutto** elimina i dati salvati. Anche svuotare i dati del sito, o una scheda in incognito, li fa perdere.
+- Con più schede aperte resta il lavoro dell'ultima che ha modificato qualcosa.
+- Si scaricano lo script, ogni sorgente nel suo formato (un EBCDIC mantiene gli stessi byte, tranne quelli modificati) e l'output completo di ogni step in CSV.
+- I CSV si leggono e si scaricano in UTF-8, con le virgolette solo dove servono.
+
 ## Sviluppo
 
 Serve Node.js 20.19 o successivo.

@@ -12,15 +12,19 @@ import { SourceList } from './components/source-list';
 import { SqlEditor } from './components/sql-editor';
 import { TabBar } from './components/tab-bar';
 import { usePipeline } from './hooks/usePipeline';
+import type { SaveState } from './hooks/useWorkspace';
 import { useRecordEditor } from './hooks/useRecordEditor';
 import { describeLayout } from './lib/copybook-view';
 import { EXAMPLES, type ExampleId } from './lib/example';
 import { formatBytes, formatDuration, formatRows } from './lib/format';
+import { downloadFile, sourceContent } from './lib/download';
 import { layoutGraph } from './lib/layout';
 import type { SourceFile } from './lib/source-files';
 import styles from './PipelinePage.module.css';
 
 const PIPELINE_TAB = 'pipeline.sql';
+
+const SAVE_NOTES: Record<SaveState, string> = { idle: '', saving: 'Salvo…', saved: 'Modifiche salvate.', failed: 'Modifiche non salvate.' };
 
 const EXAMPLE_LIST = Object.entries(EXAMPLES).map(([id, { label }]) => ({ id, label }));
 
@@ -73,10 +77,24 @@ export function PipelinePage() {
     pipeline.runNext();
   };
   const handleExample = (id: string) => {
+    if (pipeline.hasOwnWork && !window.confirm('L’esempio sostituisce lo script e le sorgenti attuali. Continuare?')) return;
     setOpenFile(null);
     setSelected(null);
     pipeline.loadExample(id as ExampleId);
   };
+
+  const handleRemove = (name: string) => {
+    if (!window.confirm(`Rimuovere ${name}? Le modifiche che non hai scaricato vanno perse.`)) return;
+    if (openFile === name) setOpenFile(null);
+    pipeline.removeFile(name);
+  };
+  const handleClear = () => {
+    if (!window.confirm('Cancellare script e file salvati in questo browser? Si riparte dall’esempio.')) return;
+    setOpenFile(null);
+    setSelected(null);
+    pipeline.clearAll();
+  };
+  const handleDownload = () => (file ? downloadFile(file.name, sourceContent(file)) : downloadFile(PIPELINE_TAB, pipeline.sql));
 
   return (
     <div className={styles.page}>
@@ -99,6 +117,9 @@ export function PipelinePage() {
           selected={openFile}
           onSelect={setOpenFile}
           onAddFiles={(added) => void pipeline.loadFiles(added)}
+          onRemove={handleRemove}
+          saveNote={SAVE_NOTES[pipeline.saveState]}
+          onClear={handleClear}
         />
         <main className={styles.main}>
           <TabBar
@@ -107,6 +128,9 @@ export function PipelinePage() {
             active={file ? `file:${file.name}` : PIPELINE_TAB}
             onSelect={(id) => id === PIPELINE_TAB && setOpenFile(null)}
           >
+            <button type="button" className={styles.download} onClick={handleDownload}>
+              Scarica {file?.name ?? PIPELINE_TAB}
+            </button>
             <label className={styles.ansi}>
               <input type="checkbox" checked={pipeline.ansi} onChange={(event) => pipeline.setAnsi(event.target.checked)} />
               Modalità ANSI
@@ -125,8 +149,9 @@ export function PipelinePage() {
             </select>
           </TabBar>
 
-          {(issues.length > 0 || pipeline.engineError) && (
+          {(issues.length > 0 || pipeline.engineError || pipeline.saveState === 'failed') && (
             <ul className={styles.issues} role="alert">
+              {pipeline.saveState === 'failed' && <li>Il browser non permette di salvare: scarica script e file prima di chiudere la pagina.</li>}
               {pipeline.engineError && <li>{pipeline.engineError}</li>}
               {issues.map((issue, i) => (
                 <li key={i}>
@@ -147,7 +172,7 @@ export function PipelinePage() {
                 <SqlEditor value={pipeline.sql} issues={issues} onChange={pipeline.setSql} />
                 <PipelineGraph layout={layout} run={run} selected={node?.id ?? null} onSelect={setSelected} />
               </div>
-              <ResultPanel node={node} state={node ? run[node.id] : undefined} />
+              <ResultPanel node={node} state={node ? run[node.id] : undefined} onDownload={() => node && void pipeline.downloadOutput(node)} />
             </div>
           )}
         </main>
