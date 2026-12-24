@@ -552,6 +552,329 @@
    [
     "v"
    ]
+  ],
+  "from_json('{\"a\":{\"b\":[{\"c\":1.5}]}}', 'a STRUCT<b: ARRAY<STRUCT<c: DOUBLE>>>').a.b[0].c": [
+   [
+    "1.5"
+   ]
+  ],
+  "from_json('{\"k\":\"v\",\"n\":2}', 'MAP<STRING,STRING>')['n']": [
+   [
+    "2"
+   ]
+  ],
+  "from_json('{\"a\":\"x\",\"b\":2}', 'a INT, b INT').a": [
+   [
+    null
+   ]
+  ],
+  "from_json('{\"a\":\"x\",\"b\":2}', 'a INT, b INT').b": [
+   [
+    "2"
+   ]
+  ],
+  "from_json('rotta', 'a INT').a": [
+   [
+    null
+   ]
+  ],
+  "from_json('rotta', 'a INT') IS NULL": [
+   [
+    "false"
+   ]
+  ],
+  "from_json('', 'a INT') IS NULL": [
+   [
+    "true"
+   ]
+  ],
+  "from_json('null', 'a INT') IS NULL": [
+   [
+    "false"
+   ]
+  ],
+  "from_json('rotta', 'ARRAY<INT>') IS NULL": [
+   [
+    "true"
+   ]
+  ],
+  "from_json(NULL, 'a INT') IS NULL": [
+   [
+    "true"
+   ]
+  ],
+  "from_json('rotta', 'a INT, _corrupt_record STRING')._corrupt_record": [
+   [
+    "rotta"
+   ]
+  ],
+  "from_json('{\"a\":1}', 'a INT, _corrupt_record STRING')._corrupt_record": [
+   [
+    null
+   ]
+  ],
+  "from_json('{\"a\":\"x\"}', 'a INT, rotto STRING', map('columnNameOfCorruptRecord', 'rotto')).rotto": [
+   [
+    "{\"a\":\"x\"}"
+   ]
+  ],
+  "from_json('{\"a\":\"x\"}', 'a INT', map('mode', 'FAILFAST')).a": {
+   "error": "MALFORMED_RECORD_IN_PARSING.WITHOUT_SUGGESTION"
+  },
+  "from_json('{\"a\":1}', 'a INT', map('mode', 'FAILFAST')).a": [
+   [
+    "1"
+   ]
+  ],
+  "from_json('{\"a\":1}', 'a INT', map('mode', 'DROPMALFORMED')).a": {
+   "error": "AnalysisException"
+  },
+  "from_json('{\"a\":1}', 'a INT', 'x').a": {
+   "error": "INVALID_OPTIONS.NON_MAP_FUNCTION"
+  },
+  "from_json('{\"a\":1}', 'a INT', map('mode', 1)).a": {
+   "error": "INVALID_OPTIONS.NON_STRING_TYPE"
+  },
+  "from_json('{\"A\":1}', 'a INT').a": [
+   [
+    null
+   ]
+  ],
+  "from_json('{\"a\":{\"x\": 1.50}}', 'a STRING').a": [
+   [
+    "{\"x\":1.5}"
+   ]
+  ],
+  "from_json('{\"a\":1.50}', 'a STRING').a": [
+   [
+    "1.5"
+   ]
+  ],
+  "from_json('{\"a\":1e3}', 'a INT').a": [
+   [
+    null
+   ]
+  ],
+  "from_json('{\"a\":1.0}', 'a INT').a": [
+   [
+    null
+   ]
+  ],
+  "from_json('{\"a\":3000000000}', 'a INT').a": [
+   [
+    null
+   ]
+  ],
+  "from_json('{\"a\":3000000000}', 'a BIGINT').a": [
+   [
+    "3000000000"
+   ]
+  ],
+  "from_json('{\"a\":\"5\"}', 'a INT').a": [
+   [
+    null
+   ]
+  ],
+  "from_json('{\"a\":12.345}', 'a DECIMAL(5,2)').a": [
+   [
+    "12.35"
+   ]
+  ],
+  "from_json('{\"a\":\"1,234.5\"}', 'a DECIMAL(6,2)').a": [
+   [
+    "1234.50"
+   ]
+  ],
+  "from_json('{\"a\":12345}', 'a DECIMAL(4,0)').a": [
+   [
+    null
+   ]
+  ],
+  "from_json('{\"a\":true}', 'a BOOLEAN').a": [
+   [
+    "true"
+   ]
+  ],
+  "from_json('{\"a\":\"true\"}', 'a BOOLEAN').a": [
+   [
+    null
+   ]
+  ],
+  "from_json('{\"a\":0.1}', 'a FLOAT').a": [
+   [
+    "0.1"
+   ]
+  ],
+  "from_json('{\"a\":1e10}', 'a DOUBLE').a": [
+   [
+    "1.0E10"
+   ]
+  ],
+  "from_json('{\"a\":\"2026-12-24\"}', 'a DATE').a": [
+   [
+    "2026-12-24"
+   ]
+  ],
+  "from_json('{\"a\":\"24/12/2026\"}', 'a DATE').a": [
+   [
+    null
+   ]
+  ],
+  "from_json('{\"a\":\"2026-02-30\"}', 'a DATE').a": {
+   "error": "INCONSISTENT_BEHAVIOR_CROSS_VERSION.PARSE_DATETIME_BY_NEW_PARSER"
+  },
+  "from_json('{\"a\":\"2026-12-24T10:11:12.5Z\"}', 'a TIMESTAMP').a": [
+   [
+    "2026-12-24 10:11:12.5"
+   ]
+  ],
+  "from_json('{\"a\":\"2026-12-24 10:11:12 Europe/Rome\"}', 'a TIMESTAMP').a": [
+   [
+    "2026-12-24 09:11:12"
+   ]
+  ],
+  "from_json('{\"a\":\"2026-07-24 10:11:12+02:00\"}', 'a TIMESTAMP').a": [
+   [
+    "2026-07-24 08:11:12"
+   ]
+  ],
+  "from_json('{\"a\":\"2026-12-24 25:11:12\"}', 'a TIMESTAMP').a": {
+   "error": "INCONSISTENT_BEHAVIOR_CROSS_VERSION.PARSE_DATETIME_BY_NEW_PARSER"
+  },
+  "from_json('{\"a\":1766571072}', 'a TIMESTAMP').a": [
+   [
+    "2025-12-24 10:11:12"
+   ]
+  ],
+  "from_json('{\"a\":\"2026-12-24 10:11:12\"}', 'a TIMESTAMP_NTZ').a": [
+   [
+    "2026-12-24 10:11:12"
+   ]
+  ],
+  "hex(from_json('{\"a\":\"AQID/w==\"}', 'a BINARY').a)": [
+   [
+    "010203FF"
+   ]
+  ],
+  "from_json('{\"a b\":\"è 😀 \\\\\"x\\\\\" \\\\\\\\ {} , = NULL\"}', '`a b` STRING').`a b`": [
+   [
+    "è 😀 \"x\" \\ {} , = NULL"
+   ]
+  ],
+  "from_json('{\"a\":[\"\",\"NULL\",null,\"a, b\"]}', 'a ARRAY<STRING>').a[1]": [
+   [
+    "NULL"
+   ]
+  ],
+  "size(from_json('{\"a\":[\"\",\"NULL\",null,\"a, b\"]}', 'a ARRAY<STRING>').a)": [
+   [
+    "4"
+   ]
+  ],
+  "array_join(from_json('{\"a\":[\"\",\"NULL\",null,\"a, b\",\"]\"]}', 'a ARRAY<STRING>').a, '|', '?')": [
+   [
+    "|NULL|?|a, b|]"
+   ]
+  ],
+  "from_json('{\"a\":{\"\":1,\"b=c\":2}}', 'a MAP<STRING,INT>').a['b=c']": [
+   [
+    "2"
+   ]
+  ],
+  "from_json('{\"a\":1}', 'ARRAY<STRUCT<a: INT>>')[0].a": [
+   [
+    "1"
+   ]
+  ],
+  "size(from_json('{}', 'MAP<STRING,INT>'))": [
+   [
+    "0"
+   ]
+  ],
+  "size(from_json('[]', 'ARRAY<INT>'))": [
+   [
+    "0"
+   ]
+  ],
+  "from_json('{\"a\":1}', 'INT')": {
+   "error": "DATATYPE_MISMATCH.INVALID_JSON_SCHEMA"
+  },
+  "from_json('{\"a\":1}', 'a: INT')": {
+   "error": "PARSE_SYNTAX_ERROR"
+  },
+  "from_json('{\"a\":1}', 'a INT,')": {
+   "error": "PARSE_SYNTAX_ERROR"
+  },
+  "from_json('{\"a\":1}', '')": {
+   "error": "PARSE_SYNTAX_ERROR"
+  },
+  "from_json('{\"a\":1}', 'a FOO')": {
+   "error": "PARSE_SYNTAX_ERROR"
+  },
+  "from_json('{\"a\":1}', 'a VARCHAR(3)')": {
+   "error": "UNSUPPORTED_CHAR_OR_VARCHAR_AS_STRING"
+  },
+  "from_json('{\"a\":1}', 'MAP<INT,STRING>')": {
+   "error": "DATATYPE_MISMATCH.INVALID_JSON_MAP_KEY_TYPE"
+  },
+  "from_json('{\"a\":1}', 'a INT, _corrupt_record INT')": {
+   "error": "AnalysisException"
+  },
+  "from_json('{}')": {
+   "error": "WRONG_NUM_ARGS.WITHOUT_SUGGESTION"
+  },
+  "from_json(1, 'a INT')": {
+   "error": "DATATYPE_MISMATCH.UNEXPECTED_INPUT_TYPE"
+  },
+  "from_json('{\"a\":1}', 'a INT NOT NULL COMMENT \"n\"').a": [
+   [
+    "1"
+   ]
+  ],
+  "from_json('{\"order\":1,\"date\":\"2026-01-02\"}', 'order INT, date DATE').date": [
+   [
+    "2026-01-02"
+   ]
+  ],
+  "from_json('{\"a\":[1,\"x\"]}', 'a ARRAY<INT>').a IS NULL": [
+   [
+    "true"
+   ]
+  ],
+  "from_json('{\"a\":[{\"b\":1},{\"b\":\"x\"}]}', 'a ARRAY<STRUCT<b: INT>>').a[0].b": [
+   [
+    "1"
+   ]
+  ],
+  "from_json(from_json('{\"a\":\"{\\\\\"b\\\\\":7}\"}', 'a STRING').a, 'b INT').b": [
+   [
+    "7"
+   ]
+  ],
+  "size(CAST(NULL AS ARRAY<INT>))": [
+   [
+    "-1"
+   ]
+  ],
+  "size(array(1, NULL))": [
+   [
+    "2"
+   ]
+  ],
+  "array_size(CAST(NULL AS ARRAY<INT>))": [
+   [
+    null
+   ]
+  ],
+  "cardinality(from_json('{\"a\":1,\"b\":2}', 'MAP<STRING,INT>'))": [
+   [
+    "2"
+   ]
+  ],
+  "from_json('{\"a\":[{\"m\":{\"k]\":[\"]\",\"}\\\\\"{\"]}}]}', 'a ARRAY<STRUCT<m: MAP<STRING, ARRAY<STRING>>>>').a[0].m['k]'][1]": [
+   [
+    "}\"{"
+   ]
   ]
  },
  "queries": {
@@ -985,6 +1308,117 @@
    [
     "b",
     "2.00"
+   ]
+  ],
+  "from_json e campi": [
+   [
+    "2",
+    "8",
+    null,
+    null,
+    "0"
+   ],
+   [
+    "1",
+    "7",
+    "1.5",
+    "v",
+    "2"
+   ]
+  ],
+  "from_json aperto con star": [
+   [
+    "7",
+    null
+   ],
+   [
+    "8",
+    null
+   ],
+   [
+    null,
+    null
+   ],
+   [
+    null,
+    null
+   ]
+  ],
+  "from_json ed explode": [
+   [
+    "1",
+    "x",
+    "3.0"
+   ],
+   [
+    "1",
+    "y",
+    "4.0"
+   ]
+  ],
+  "from_json e raggruppamento": [
+   [
+    null,
+    "2"
+   ],
+   [
+    "7",
+    "1"
+   ],
+   [
+    "8",
+    "1"
+   ]
+  ],
+  "struct aperta con il nome della tabella": [
+   [
+    "1",
+    "Anna",
+    "1980",
+    "1980"
+   ],
+   [
+    "2",
+    "Luca",
+    "1975",
+    "1975"
+   ],
+   [
+    "3",
+    null,
+    null,
+    null
+   ]
+  ],
+  "ordine per un campo di struct": [
+   [
+    "2",
+    "ATM",
+    "1975"
+   ],
+   [
+    "1",
+    "BON",
+    "1980"
+   ],
+   [
+    "1",
+    "CAR",
+    "1980"
+   ]
+  ],
+  "ordine con colonne qualificate": [
+   [
+    "3",
+    "3"
+   ],
+   [
+    "2",
+    "2"
+   ],
+   [
+    "1",
+    "1"
    ]
   ]
  },

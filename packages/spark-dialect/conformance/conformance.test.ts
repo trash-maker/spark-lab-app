@@ -28,6 +28,8 @@ const KNOWN_GAPS = new Set([
   // Servirebbero i tipi delle colonne, che il traduttore non conosce: anche qui errore, non un risultato sbagliato.
   '3.5.3 campo di un array di struct',
   '4.3.0 campo di un array di struct',
+  "3.5.3 size(from_json('{}', 'MAP<STRING,INT>'))",
+  "4.3.0 size(from_json('{}', 'MAP<STRING,INT>'))",
   '3.5.3 ordine per un campo di struct star',
   '4.3.0 ordine per un campo di struct star',
 ]);
@@ -35,7 +37,7 @@ const KNOWN_GAPS = new Set([
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
-let translate: (sql: string, ansi: boolean) => string;
+let translate: (sql: string, ansi: boolean, version: string) => string;
 let query: (sql: string) => (string | null)[][];
 
 beforeAll(async () => {
@@ -57,8 +59,8 @@ beforeAll(async () => {
       .toArray()
       .map((row: Iterable<[string, string | null]>) => [...row].map(([, value]) => value));
   for (const sql of [...ENGINE_SETTINGS, ...COMPAT_MACROS]) connection.query(sql);
-  connection.query(`CREATE TABLE t AS ${translate(cases.setup, false)}`);
-  connection.query(`CREATE TABLE n AS ${translate(cases.nested, false)}`);
+  connection.query(`CREATE TABLE t AS ${translate(cases.setup, false, '4.3.0')}`);
+  connection.query(`CREATE TABLE n AS ${translate(cases.nested, false, '4.3.0')}`);
   connection.query('CREATE TABLE e AS SELECT [10, 20, 30] AS arr, 1 AS x');
 }, 60_000);
 
@@ -66,7 +68,7 @@ function run(sql: string, version: (typeof SPARK_VERSIONS)[number]): Result {
   const issue = checkSyntax(sql, version)[0];
   if (issue) return { error: issue.message };
   try {
-    return query(translate(sql, ANSI_BY_DEFAULT[version]));
+    return query(translate(sql, ANSI_BY_DEFAULT[version], version));
   } catch (error) {
     return { error: String(error) };
   }

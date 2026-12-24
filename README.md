@@ -31,7 +31,7 @@ Spark non gira nel browser. L'app traduce Spark SQL nel dialetto di DuckDB e lo 
 1. un controllo segnala la sintassi non disponibile nella versione scelta;
 2. [sqlglot](https://github.com/tobymao/sqlglot), eseguito con [Pyodide](https://pyodide.org/), traduce l'SQL;
 3. funzioni di compatibilità coprono le differenze di comportamento;
-4. [DuckDB-WASM](https://github.com/duckdb/duckdb-wasm) esegue gli step, con in più le funzioni di Spark che non ha (`get_json_object`), scritte in TypeScript.
+4. [DuckDB-WASM](https://github.com/duckdb/duckdb-wasm) esegue gli step, con in più le funzioni di Spark che non ha (`get_json_object`, `from_json`), scritte in TypeScript.
 
 I file EBCDIC sono letti da un decoder dedicato, i Parquet con [hyparquet](https://github.com/hyparam/hyparquet).
 
@@ -39,7 +39,9 @@ La fedeltà si misura confrontando i risultati con quelli di Spark 3.5.3 e 4.3.0
 
 Limiti noti rispetto a Spark, oltre a quelli sotto:
 
-- `get_json_object` segue Spark anche nei casi particolari; l'unica differenza nota è `$['a?']`, che Spark 3.5.3 non accetta e qui funziona. `from_json`, `to_json` e `json_tuple` non ci sono ancora.
+- `get_json_object` segue Spark anche nei casi particolari; l'unica differenza nota è `$['a?']`, che Spark 3.5.3 non accetta e qui funziona. `to_json`, `json_tuple` e `schema_of_json` non ci sono ancora.
+- `from_json` legge struct, array e map come Spark, anche quando il JSON è rovinato o un valore è del tipo sbagliato. Lo schema va scritto come testo (`'id INT, righe ARRAY<STRUCT<p: DOUBLE>>'`) e le opzioni sono `mode` e `columnNameOfCorruptRecord`: con le altre, per esempio `timestampFormat`, lo step si ferma con un errore.
+- `size()` funziona sugli array; per una map serve `cardinality()`.
 - sugli array di struct, `movimenti.importo` (un campo preso da tutti gli elementi) e l'ordinamento per una colonna di `m.*` danno errore: usa `transform(movimenti, m -> m.importo)` e `ORDER BY m.importo`.
 - alcuni tipi calcolati sono più larghi di quelli di Spark (la somma di un `decimal(9,2)` risulta `decimal(38,2)`, non `decimal(19,2)`).
 

@@ -1,4 +1,5 @@
 import { loadPyodide } from 'pyodide';
+import type { SparkVersion } from '@spark-lab/spark-dialect';
 import wheelUrl from '@spark-lab/spark-dialect/sqlglot.whl?url';
 import translatePy from '@spark-lab/spark-dialect/translate.py?raw';
 import { serve } from './worker-client';
@@ -6,9 +7,10 @@ import { serve } from './worker-client';
 export interface TranslateRequest {
   sql: string;
   ansi: boolean;
+  version: SparkVersion;
 }
 
-type Translate = (sql: string, ansi: boolean) => string;
+type Translate = (sql: string, ansi: boolean, version: SparkVersion) => string;
 
 async function load(): Promise<Translate> {
   const [pyodide, wheel] = await Promise.all([
@@ -32,4 +34,4 @@ function describe(error: unknown): string {
   return start >= 0 ? text.slice(start + 1).replace(/^[\w.]+: /, '') : text;
 }
 
-serve<TranslateRequest, string>(async ({ sql, ansi }) => (await ready)(sql, ansi), describe);
+serve<TranslateRequest, string>(async ({ sql, ansi, version }) => (await ready)(sql, ansi, version), describe);
