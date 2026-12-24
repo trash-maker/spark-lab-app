@@ -1,0 +1,4 @@
+{
+  "extends": "@spark-lab/tsconfig/base.json",
+  "include": ["src"]
+}
