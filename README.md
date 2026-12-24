@@ -62,6 +62,7 @@ npm run build
 apps/web/                  webapp React (Vite)
   src/pages/pipeline/      la pagina: components/, hooks/, lib/ e runtime/ (DuckDB e worker di sqlglot)
 packages/spark-dialect/    lettura dello script, controllo per versione, traduzione (python/translate.py)
+  grammar/                 parser generati dalla grammatica ufficiale di Spark (Apache License 2.0)
   conformance/             casi confrontati con Spark vero
   vendor/                  sqlglot 30.41.0 (licenza MIT, inclusa nel pacchetto)
 packages/pipeline/         grafo degli step ed esecuzione con stati ed errori
@@ -75,7 +76,14 @@ Le page tengono lo stato, i componenti ricevono tutto via props; la logica che n
 
 `packages/spark-dialect/conformance/cases.json` elenca espressioni e query. I risultati attesi sono prodotti da Spark 3.5.3
 e 4.3.0 veri con `generate.py`; `npm test` li confronta con quelli del motore dell'app.
-Per aggiungere un caso, scrivilo in `cases.json` e rigenera entrambe le versioni.
+Per aggiungere un caso, scrivilo in `cases.json` (o in `syntax.json` per la sola sintassi) e rigenera entrambe le versioni.
+
+### Controllo della sintassi
+
+Mentre si scrive, un worker controlla lo script con la grammatica ANTLR ufficiale della versione di Spark scelta. I parser
+JavaScript in `packages/spark-dialect/grammar/<versione>/` sono generati da `grammar/generate.py`: non vanno modificati a mano.
+`conformance/syntax.json` elenca query giuste e sbagliate: per ognuna i test pretendono lo stesso esito e la stessa posizione di Spark.
+Colonne inesistenti e tipi incompatibili emergono invece solo all'esecuzione.
 
 I commit seguono i [Conventional Commits](https://www.conventionalcommits.org/it/v1.0.0/), con uno scope tra quelli di `commitlint.config.mjs`.
 
