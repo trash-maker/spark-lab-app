@@ -14,8 +14,8 @@ const READ_TIMEOUT_MS = 5000;
 
 const store = createWorkspaceStore();
 
-/** Letto una volta sola, all'avvio dell'app. */
-const restored: Promise<{ workspace: Workspace; failed: boolean }> = Promise.race([
+/** Letto una volta sola, alla prima apertura; chi esce dall'editor lascia qui il suo lavoro per quando ci torna. */
+let restored: Promise<{ workspace: Workspace; failed: boolean }> = Promise.race([
   store.read(),
   new Promise<never>((_, reject) => setTimeout(() => reject(new Error('tempo scaduto')), READ_TIMEOUT_MS)),
 ]).then(
@@ -25,7 +25,9 @@ const restored: Promise<{ workspace: Workspace; failed: boolean }> = Promise.rac
 
 /** Script, sorgenti e impostazioni, salvati nel browser a ogni modifica. Sospende finché non li ha letti. */
 export function useWorkspace() {
-  const { workspace: first, failed } = use(restored);
+  // Nello stato, così resta la stessa promessa per tutta la vita della pagina.
+  const [initial] = useState(restored);
+  const { workspace: first, failed } = use(initial);
   const [workspace, setWorkspace] = useState(first);
   const [saveState, setSaveState] = useState<SaveState>(failed ? 'failed' : 'idle');
   const currentRef = useRef(first);
@@ -64,6 +66,14 @@ export function useWorkspace() {
       window.removeEventListener('pagehide', save);
     };
   }, [save]);
+
+  useEffect(
+    () => () => {
+      save();
+      restored = Promise.resolve({ workspace: currentRef.current, failed });
+    },
+    [failed, save],
+  );
 
   /** Elimina i dati salvati e riparte dall'esempio. */
   const clear = useCallback(() => {

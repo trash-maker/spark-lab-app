@@ -1,6 +1,8 @@
 import { summarize } from '@spark-lab/pipeline';
 import { SPARK_VERSIONS, type SparkVersion } from '@spark-lab/spark-dialect';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { EXAMPLE_PARAM } from '@/routes';
 import { useTheme } from '@/theme';
 import { CopybookEditor } from './components/copybook-editor';
 import { PipelineGraph } from './components/pipeline-graph';
@@ -90,6 +92,19 @@ export function PipelinePage() {
     setSelected(null);
     pipeline.loadExample(id as ExampleId);
   };
+
+
+  // Dalla home si arriva con un esempio già scelto. Il parametro si toglie: ricaricando la pagina non deve tornare.
+  const [params, setParams] = useSearchParams();
+  const requested = params.get(EXAMPLE_PARAM);
+  const handledRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (requested === handledRef.current) return;
+    handledRef.current = requested;
+    if (requested === null) return;
+    setParams({}, { replace: true });
+    if (Object.hasOwn(EXAMPLES, requested)) handleExample(requested);
+  });
 
   const handleOpenProject = async (chosen: File) => {
     const project = await pipeline.readProjectFile(chosen);

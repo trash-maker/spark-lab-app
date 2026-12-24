@@ -105,7 +105,8 @@ npm run build
 
 ```
 apps/web/                  webapp React (Vite)
-  src/pages/pipeline/      la pagina: components/, hooks/, lib/ e runtime/ (DuckDB e worker di sqlglot)
+  src/pages/home/          la pagina iniziale (/)
+  src/pages/pipeline/      l'editor (/editor): components/, hooks/, lib/ e runtime/ (DuckDB e worker di sqlglot)
 packages/spark-dialect/    lettura dello script, controllo per versione, traduzione (python/)
   grammar/                 parser generati dalla grammatica ufficiale di Spark (Apache License 2.0)
   conformance/             casi confrontati con Spark vero
