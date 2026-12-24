@@ -4,11 +4,21 @@ import json
 import logging
 
 import sqlglot
+from json_schema import InvalidJson, infer_schema
 from sqlglot import exp
 from sqlglot.dialects.spark import Spark
 
 # Gli avvisi di sqlglot finirebbero nella console: gli errori veri arrivano come eccezioni.
 logging.getLogger("sqlglot").setLevel(logging.CRITICAL)
+
+
+class Spark4(Spark):
+    """Da Spark 4 due apici di fila dentro a un testo ne valgono uno: 'c''è'. In Spark 3 sono due testi attaccati."""
+
+    class Tokenizer(Spark.Tokenizer):
+        QUOTES = [("'", "'"), ('"', '"')]
+        STRING_ESCAPES = ["\\", "'", '"']
+
 
 INTEGER_TYPES = {exp.DType.TINYINT, exp.DType.SMALLINT, exp.DType.INT, exp.DType.BIGINT}
 
@@ -69,6 +79,32 @@ def _from_json(args):
 Spark.Parser.FUNCTIONS["FROM_JSON"] = _from_json
 
 
+class ToJson(exp.Expression, exp.Func):
+    arg_types = {"this": True, "options": False}
+
+
+def _to_json(args):
+    if len(args) not in (1, 2):
+        raise sqlglot.ParseError("[WRONG_NUM_ARGS] to_json() vuole il valore e, se servono, le opzioni.")
+    return ToJson(this=args[0], options=args[1] if len(args) == 2 else None)
+
+
+Spark.Parser.FUNCTIONS["TO_JSON"] = _to_json
+
+
+class SchemaOfJson(exp.Expression, exp.Func):
+    arg_types = {"this": True, "options": False}
+
+
+def _schema_of_json(args):
+    if len(args) not in (1, 2):
+        raise sqlglot.ParseError("[WRONG_NUM_ARGS] schema_of_json() vuole un JSON di esempio e, se servono, le opzioni.")
+    return SchemaOfJson(this=args[0], options=args[1] if len(args) == 2 else None)
+
+
+Spark.Parser.FUNCTIONS["SCHEMA_OF_JSON"] = _schema_of_json
+
+
 def _json_schema(text):
     """Il tipo descritto da uno schema: 'a INT, b STRING' oppure 'ARRAY<INT>'."""
     invalid = sqlglot.ParseError(f"[PARSE_SYNTAX_ERROR] Lo schema di from_json() non è valido: '{text}'. Un esempio valido è 'id INT, nome STRING'.")
@@ -122,32 +158,78 @@ def _json_type(kind):
 
 JSON_FORMATS = {"dateformat": "dateFormat", "timestampformat": "timestampFormat", "timestampntzformat": "timestampNtzFormat"}
 
-JSON_OPTIONS = {"mode", "columnnameofcorruptrecord", *JSON_FORMATS}
+READ_OPTIONS = ["mode", "columnNameOfCorruptRecord", "dateFormat", "timestampFormat", "timestampNTZFormat"]
+WRITE_OPTIONS = ["pretty", "ignoreNullFields", "dateFormat", "timestampFormat"]
+SCHEMA_OPTIONS = ["primitivesAsString", "dropFieldIfAllNull"]
 
 
-def _json_options(options):
+def _json_options(options, function, supported):
+    """Le opzioni scritte con map(), con i nomi in minuscolo: Spark non distingue le maiuscole."""
     if options is None:
         return {}
     if not isinstance(options, (exp.Map, exp.VarMap)):
-        raise sqlglot.ParseError("[INVALID_OPTIONS.NON_MAP_FUNCTION] Le opzioni di from_json() si scrivono con map('nome', 'valore').")
+        raise sqlglot.ParseError(f"[INVALID_OPTIONS.NON_MAP_FUNCTION] Le opzioni di {function}() si scrivono con map('nome', 'valore').")
     texts = [options.args[side].expressions if options.args.get(side) else [] for side in ("keys", "values")]
     if not texts[0] or not all(isinstance(text, exp.Literal) and text.is_string for side in texts for text in side):
-        raise sqlglot.ParseError("[INVALID_OPTIONS.NON_STRING_TYPE] Nomi e valori delle opzioni di from_json() devono essere testi.")
+        raise sqlglot.ParseError(f"[INVALID_OPTIONS.NON_STRING_TYPE] Nomi e valori delle opzioni di {function}() devono essere testi.")
     for option in texts[0]:
-        if option.name.lower() not in JSON_OPTIONS:
-            raise sqlglot.ParseError(f"L'opzione {option.name} di from_json() non è ancora supportata: ci sono mode, columnNameOfCorruptRecord, dateFormat, timestampFormat e timestampNTZFormat.")
+        if option.name.lower() not in [name.lower() for name in supported]:
+            raise sqlglot.ParseError(f"L'opzione {option.name} di {function}() non è ancora supportata: ci sono {', '.join(supported[:-1])} e {supported[-1]}.")
     return {name.name.lower(): value.name for name, value in zip(*texts)}
+
+
+def _flag(options, name, default):
+    value = options.get(name.lower(), str(default)).lower()
+    if value not in ("true", "false"):
+        raise sqlglot.ParseError(f"L'opzione {name} può essere solo 'true' o 'false'.")
+    return value == "true"
+
+
+def _infer_json(node, version):
+    """schema_of_json() vuole un testo costante, quindi il risultato si sa già qui."""
+    if not (isinstance(node.this, exp.Literal) and node.this.is_string):
+        raise sqlglot.ParseError("[DATATYPE_MISMATCH.NON_FOLDABLE_INPUT] schema_of_json() vuole un JSON di esempio scritto come testo, non una colonna o un'espressione.")
+    options = _json_options(node.args.get("options"), "schema_of_json", SCHEMA_OPTIONS)
+    try:
+        return exp.Literal.string(infer_schema(node.this.name, version, {name: _flag(options, name, False) for name in SCHEMA_OPTIONS}))
+    except InvalidJson:
+        raise sqlglot.ParseError(f"Il testo di schema_of_json() non è un JSON valido: '{node.this.name}'.") from None
+
+
+def _write_json(node):
+    options = _json_options(node.args.get("options"), "to_json", WRITE_OPTIONS)
+    settings = {
+        "pretty": _flag(options, "pretty", False),
+        "ignoreNullFields": _flag(options, "ignoreNullFields", True),
+        **{JSON_FORMATS[name]: value for name, value in options.items() if name in JSON_FORMATS},
+    }
+    return exp.Anonymous(this="spark_to_json", expressions=[node.this, exp.Literal.string(json.dumps(settings, ensure_ascii=False))])
+
+
+def _name_json(node):
+    """Senza un alias la colonna prende il nome che le dà Spark."""
+    if not (isinstance(node.parent, exp.Select) and node.arg_key == "expressions"):
+        return
+    value = node.this.copy()
+    # sqlglot scrive struct(id) come struct(id AS id).
+    for field in list(value.find_all(exp.PropertyEQ)):
+        if isinstance(field.parent, exp.Struct) and isinstance(field.expression, exp.Column) and field.expression.name == field.name:
+            field.replace(field.expression)
+    text = value.name if isinstance(value, exp.Literal) else value.sql(dialect="spark", normalize_functions="lower")
+    name = {ToJson: "to_json", SchemaOfJson: "schema_of_json", exp.FromJson: "from_json"}[type(node)]
+    is_map = isinstance(node, exp.FromJson) and node.expression.name.lstrip().upper().startswith("MAP")
+    node.replace(exp.alias_(node.copy(), "entries" if is_map else f"{name}({text})", quoted=True))
 
 
 def _read_json(node, version):
     """from_json() diventa una nostra funzione che dà un testo, convertito nel tipo dello schema."""
     if not (isinstance(node.expression, exp.Literal) and node.expression.is_string):
-        raise sqlglot.ParseError("Lo schema di from_json() per ora può essere solo un testo, per esempio 'id INT, nome STRING': schema_of_json() non c'è ancora.")
+        raise sqlglot.ParseError("Lo schema di from_json() per ora può essere solo un testo, per esempio 'id INT, nome STRING', oppure schema_of_json('…').")
     schema = _json_schema(node.expression.name)
     kind = _json_type(schema)
     if kind["kind"] not in ("struct", "array", "map"):
         raise sqlglot.ParseError("[INVALID_JSON_SCHEMA] Lo schema di from_json() deve essere una struct, un ARRAY o una MAP.")
-    options = _json_options(node.args.get("options"))
+    options = _json_options(node.args.get("options"), "from_json", READ_OPTIONS)
     mode = options.get("mode", "").upper()
     if mode == "DROPMALFORMED":
         raise sqlglot.ParseError("[PARSE_MODE_UNSUPPORTED] from_json() accetta solo i mode PERMISSIVE e FAILFAST.")
@@ -167,12 +249,7 @@ def _read_json(node, version):
     }
     text = exp.cast(node.this, exp.DType.TEXT) if isinstance(node.this, exp.Null) else node.this
     read = exp.Anonymous(this="spark_from_json", expressions=[text, exp.Literal.string(json.dumps(settings, ensure_ascii=False))])
-    result = exp.Cast(this=read, to=schema)
-    if isinstance(node.parent, exp.Select) and node.arg_key == "expressions":
-        # Senza un alias la colonna prende il nome che le dà Spark.
-        name = "entries" if kind["kind"] == "map" else f"from_json({node.this.sql(dialect='spark')})"
-        return exp.alias_(result, name, quoted=True)
-    return result
+    return exp.Cast(this=read, to=schema)
 
 
 # aggregate() può accumulare un tipo diverso da quello degli elementi, list_reduce() no: per questo
@@ -252,6 +329,11 @@ def _adapt(node, ansi):
         # tabella.struct.*: DuckDB apre una struct così solo se la tabella non è indicata.
         return _call("unnest", exp.column(node.args["table"].copy(), table=node.args["db"].copy()))
 
+    # struct(*): per DuckDB l'asterisco dentro una struct va aperto con COLUMNS.
+    if isinstance(node, exp.Struct) and any(field.is_star for field in node.expressions):
+        fields = [exp.Columns(this=field.copy(), unpack=True) if field.is_star else field for field in node.expressions]
+        return _call("struct_pack", *fields)
+
     if ansi and isinstance(node, exp.Anonymous) and node.name == "spark_size":
         return _call("spark_size_ansi", *node.expressions)
 
@@ -294,9 +376,15 @@ def _name_fields(select):
 
 
 def translate(sql, ansi, version):
-    tree = sqlglot.parse_one(sql, read="spark")
+    tree = sqlglot.parse_one(sql, read=Spark if version.startswith("3.") else Spark4)
     for select in tree.find_all(exp.Select):
         _name_fields(select)
+    for node in list(tree.find_all(ToJson, SchemaOfJson, exp.FromJson)):
+        _name_json(node)
+    for node in list(tree.find_all(SchemaOfJson)):
+        node.replace(_infer_json(node, version))
+    for node in list(tree.find_all(ToJson)):
+        node.replace(_write_json(node))
     for node in list(tree.find_all(exp.FromJson)):
         node.replace(_read_json(node, version))
     # Dal basso verso l'alto: così anche le espressioni annidate vengono adattate.

@@ -268,7 +268,8 @@ function decodeBase64({ take, putBack }: Chars): number[] {
 }
 
 /** Un numero con la virgola come lo scrive Java: 1.0, 1.0E10. */
-function javaDouble(value: number): string {
+export function javaDouble(value: number): string {
+  if (Number.isNaN(value)) return '"NaN"';
   if (!Number.isFinite(value)) return `"${value > 0 ? '' : '-'}Infinity"`;
   if (value === 0) return Object.is(value, -0) ? '-0.0' : '0.0';
   const size = Math.abs(value);
@@ -279,7 +280,7 @@ function javaDouble(value: number): string {
 
 const SHORT_ESCAPES: Record<string, string> = { '\b': '\\b', '\t': '\\t', '\n': '\\n', '\f': '\\f', '\r': '\\r', '"': '\\"', '\\': '\\\\' };
 
-const quote = (text: string, escapeAll: boolean) =>
+export const quote = (text: string, escapeAll: boolean) =>
   `"${text.replace(escapeAll ? /[\0-\x1f"\\\ud800-\udfff]/g : /[\0-\x1f"\\]/g, (unit) => SHORT_ESCAPES[unit] ?? escapeUnit(unit))}"`;
 
 const escapeUnit = (unit: string) => `\\u${unit.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`;

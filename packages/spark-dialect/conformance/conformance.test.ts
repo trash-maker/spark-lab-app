@@ -43,6 +43,7 @@ let query: (sql: string) => (string | null)[][];
 beforeAll(async () => {
   const pyodide = await loadPyodide({ indexURL: dirname(require.resolve('pyodide/package.json')) });
   pyodide.unpackArchive(new Uint8Array(readFileSync(join(here, '../vendor/sqlglot-30.41.0-py3-none-any.whl'))), 'wheel');
+  pyodide.FS.writeFile('json_schema.py', readFileSync(join(here, '../python/json_schema.py')));
   pyodide.runPython(readFileSync(join(here, '../python/translate.py'), 'utf8'));
   translate = pyodide.globals.get('translate');
 

@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./grammar": "./src/grammar.ts",
+    "./json_schema.py": "./python/json_schema.py",
     "./translate.py": "./python/translate.py",
     "./sqlglot.whl": "./vendor/sqlglot-30.41.0-py3-none-any.whl"
   },

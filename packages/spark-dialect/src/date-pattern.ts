@@ -212,13 +212,23 @@ function letterPart(letter: string, count: number): Part {
   }
 }
 
+/** I pezzi di un formato: testi tra apici, lettere ripetute, altri caratteri. */
+export const PATTERN_TOKENS = /'(?:[^']|'')*'?|([A-Za-z])\1*|[\s\S]/g;
+
+/** Il testo fisso scritto con un pezzo che non è una lettera; null se manca l'apice finale. */
+export function literalText(token: string): string | null {
+  if (token[0] !== "'") return token;
+  if (token.length === 1 || !token.endsWith("'")) return null;
+  return token === "''" ? "'" : token.slice(1, -1).replaceAll("''", "'");
+}
+
 /** Le parti di un formato di Java. I numeri attaccati, come in yyyyMMdd, si dividono le cifre. */
 function parsePattern(pattern: string): Part[] {
   const root: Part[] = [];
   const open: Part[][] = [root];
   /** Il numero di larghezza variabile che deve lasciare cifre a quelli dopo. */
   let first: NumberPart | null = null;
-  for (const [token] of pattern.matchAll(/'(?:[^']|'')*'?|([A-Za-z])\1*|[\s\S]/g)) {
+  for (const [token] of pattern.matchAll(PATTERN_TOKENS)) {
     const parts = open.at(-1)!;
     if (/^[A-Za-z]/.test(token)) {
       const part = letterPart(token[0]!, token.length);
@@ -237,9 +247,7 @@ function parsePattern(pattern: string): Part[] {
       if (open.length === 1) invalid();
       open.pop();
     } else if (/^[{}#]$/.test(token)) invalid();
-    else if (token[0] !== "'") parts.push(literal(token));
-    else if (token.length === 1 || !token.endsWith("'")) invalid();
-    else parts.push(literal(token === "''" ? "'" : token.slice(1, -1).replaceAll("''", "'")));
+    else parts.push(literal(literalText(token) ?? invalid()));
   }
   return root;
 }

@@ -1,6 +1,7 @@
 import { loadPyodide } from 'pyodide';
 import type { SparkVersion } from '@spark-lab/spark-dialect';
 import wheelUrl from '@spark-lab/spark-dialect/sqlglot.whl?url';
+import jsonSchemaPy from '@spark-lab/spark-dialect/json_schema.py?raw';
 import translatePy from '@spark-lab/spark-dialect/translate.py?raw';
 import { serve } from './worker-client';
 
@@ -21,6 +22,8 @@ async function load(): Promise<Translate> {
     }),
   ]);
   pyodide.unpackArchive(wheel, 'wheel');
+  // translate.py lo importa come modulo.
+  pyodide.FS.writeFile('json_schema.py', jsonSchemaPy);
   pyodide.runPython(translatePy);
   return pyodide.globals.get('translate') as Translate;
 }

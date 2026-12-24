@@ -26,6 +26,8 @@ export const COMPAT_MACROS: readonly string[] = [
   `CREATE OR REPLACE MACRO spark_size_ansi(a) AS array_length(a)`,
   // explode_outer tiene una riga anche per gli array vuoti o nulli.
   `CREATE OR REPLACE MACRO spark_outer(a) AS CASE WHEN len(a) > 0 THEN a ELSE [NULL] END`,
+  // Un testo e il suo tipo bastano a ricostruire il valore: le funzioni in JavaScript ricevono solo testi.
+  `CREATE OR REPLACE MACRO spark_to_json(x, settings) AS spark_write_json(CAST(x AS VARCHAR), typeof(x), settings)`,
   `CREATE OR REPLACE MACRO pmod(a, b) AS ((a % b) + b) % b`,
   `CREATE OR REPLACE MACRO substring_index(s, d, n) AS CASE
      WHEN n > 0 THEN list_reduce(string_split(s, d)[1:n], lambda a, b : a || d || b)

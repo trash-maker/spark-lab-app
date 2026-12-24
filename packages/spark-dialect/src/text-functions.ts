@@ -1,5 +1,6 @@
 import { fromJsonText } from './from-json';
 import { getJsonObject } from './get-json-object';
+import { toJson } from './to-json';
 
 type TextFunction = (...values: string[]) => string | null;
 
@@ -7,6 +8,7 @@ type TextFunction = (...values: string[]) => string | null;
 const TEXT_FUNCTIONS: Record<string, TextFunction> = {
   spark_from_json: fromJsonText,
   spark_get_json_object: getJsonObject,
+  spark_write_json: toJson,
 };
 
 /** La parte del modulo WebAssembly che serve per leggere e scrivere la sua memoria. */
