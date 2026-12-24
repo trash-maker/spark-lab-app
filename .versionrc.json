@@ -1,0 +1,23 @@
+{
+  "tagPrefix": "v",
+  "header": "# Changelog\n\nTutte le modifiche rilevanti di questo progetto sono documentate in questo file.\n\nIl formato segue [Conventional Commits](https://www.conventionalcommits.org/it/v1.0.0/) e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).\n",
+  "releaseCommitMessageFormat": "chore(release): {{currentTag}}",
+  "bumpFiles": [
+    { "filename": "package.json", "type": "json" },
+    { "filename": "package-lock.json", "type": "json" },
+    { "filename": "apps/web/package.json", "type": "json" }
+  ],
+  "types": [
+    { "type": "feat", "section": "Funzionalità" },
+    { "type": "fix", "section": "Correzioni" },
+    { "type": "perf", "section": "Prestazioni" },
+    { "type": "refactor", "section": "Refactoring" },
+    { "type": "revert", "section": "Revert" },
+    { "type": "docs", "section": "Documentazione" },
+    { "type": "build", "section": "Build" },
+    { "type": "style", "hidden": true },
+    { "type": "test", "hidden": true },
+    { "type": "ci", "hidden": true },
+    { "type": "chore", "hidden": true }
+  ]
+}
