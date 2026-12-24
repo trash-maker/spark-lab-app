@@ -50,6 +50,8 @@ def parse(sql):
 
 
 spark.sql(CASES["setup"]).createOrReplaceTempView("t")
+# In memoria: altrimenti Spark 4 calcola in anticipo anche le righe scartate dal filtro.
+spark.sql(CASES["nested"]).cache().createOrReplaceTempView("n")
 spark.sql("SELECT array(10, 20, 30) AS arr, 1 AS x").createOrReplaceTempView("e")
 
 expected = {

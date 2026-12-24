@@ -17,6 +17,11 @@
   color: var(--color-primary-text);
 }
 
+.examples {
+  display: flex;
+  gap: 8px;
+}
+
 .group {
   margin-left: auto;
   display: flex;

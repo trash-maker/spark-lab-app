@@ -9,7 +9,8 @@ export interface PipelineToolbarProps {
   onRun: () => void;
   onStep: () => void;
   onReset: () => void;
-  onLoadExample: () => void;
+  examples: { id: string; label: string }[];
+  onLoadExample: (id: string) => void;
   theme: ThemeOption;
   onThemeChange: (theme: ThemeOption) => void;
 }
@@ -24,9 +25,13 @@ export function PipelineToolbar(props: PipelineToolbarProps) {
         </svg>
         Spark Lab
       </h1>
-      <button type="button" className={styles.button} onClick={props.onLoadExample} title="Ricarica la pipeline di esempio">
-        Esempio
-      </button>
+      <div className={styles.examples} role="group" aria-label="Pipeline di esempio">
+        {props.examples.map(({ id, label }) => (
+          <button key={id} type="button" className={styles.button} onClick={() => props.onLoadExample(id)} title="Sostituisce script e sorgenti con quelli dell'esempio">
+            {label}
+          </button>
+        ))}
+      </div>
 
       <div className={styles.group}>
         <span role="status" className={`${styles.status} ${styles[props.status.tone]}`}>

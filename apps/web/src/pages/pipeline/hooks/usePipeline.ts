@@ -2,9 +2,9 @@ import { buildPlan, runPipeline, type RunState } from '@spark-lab/pipeline';
 import { ANSI_BY_DEFAULT, type SparkVersion } from '@spark-lab/spark-dialect';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Engine } from '../runtime/engine';
-import { EXAMPLE_FILES, EXAMPLE_SQL } from '../lib/example';
+import { EXAMPLES, type ExampleId } from '../lib/example';
 import { mergeIssues } from '../lib/issues';
-import { checkSources, fileNameOf, readCsvFile, sourceStatement, type SourceFiles } from '../lib/source-files';
+import { checkSources, readerOf, readSourceFile, sourceStatement, type SourceFile, type SourceFiles } from '../lib/source-files';
 import { useSyntaxCheck } from './useSyntaxCheck';
 
 type Activity = 'idle' | 'loading' | 'running';
@@ -16,7 +16,7 @@ interface Settings {
   files: SourceFiles;
 }
 
-const INITIAL: Settings = { sql: EXAMPLE_SQL, version: '3.5.3', ansi: ANSI_BY_DEFAULT['3.5.3'], files: EXAMPLE_FILES };
+const INITIAL: Settings = { sql: EXAMPLES.csv.sql, files: EXAMPLES.csv.files, version: '3.5.3', ansi: ANSI_BY_DEFAULT['3.5.3'] };
 
 /** Stato della pagina: script, sorgenti ed esecuzione. Ogni modifica azzera i risultati, che non sarebbero più veri. */
 export function usePipeline() {
@@ -108,18 +108,15 @@ export function usePipeline() {
     [ansi, files, getEngine, plan],
   );
 
-  const loadFile = useCallback(
-    async (file: File) => {
-      const source = readCsvFile(file.name, await file.text());
+  /** Aggiunge i file e, per quelli che lo script non legge ancora, l'istruzione di lettura. */
+  const loadFiles = useCallback(
+    async (added: File[]) => {
+      const loaded = await Promise.all(added.map(async (file) => readSourceFile(file.name, new Uint8Array(await file.arrayBuffer()))));
       change((current) => {
-        const used = buildPlan(current.sql, current.version).nodes.some(
-          (node) => node.kind === 'source' && fileNameOf(node.statement.options.path ?? '') === file.name,
-        );
-        return {
-          ...current,
-          files: { ...current.files, [file.name]: source },
-          sql: used ? current.sql : `${sourceStatement(source)}\n${current.sql}`,
-        };
+        const files = { ...current.files, ...Object.fromEntries(loaded.map((file) => [file.name, file])) };
+        const plan = buildPlan(current.sql, current.version);
+        const statements = loaded.flatMap((file) => (readerOf(plan, file.name) ? [] : [sourceStatement(file, files)])).filter((text) => text !== null);
+        return { ...current, files, sql: [...statements, current.sql].join('\n') };
       });
     },
     [change],
@@ -137,16 +134,10 @@ export function usePipeline() {
     setSql: useCallback((next: string) => change((c) => ({ ...c, sql: next })), [change]),
     setVersion: useCallback((next: SparkVersion) => change((c) => ({ ...c, version: next, ansi: ANSI_BY_DEFAULT[next] })), [change]),
     setAnsi: useCallback((next: boolean) => change((c) => ({ ...c, ansi: next })), [change]),
-    setRows: useCallback(
-      (name: string, rows: string[][]) =>
-        change((c) => {
-          const file = c.files[name];
-          return file ? { ...c, files: { ...c.files, [name]: { ...file, rows } } } : c;
-        }),
-      [change],
-    ),
-    loadExample: useCallback(() => change(() => INITIAL), [change]),
-    loadFile,
+    updateFile: useCallback((file: SourceFile) => change((c) => ({ ...c, files: { ...c.files, [file.name]: file } })), [change]),
+    /** Carica un esempio lasciando versione e modalità scelte. */
+    loadExample: useCallback((id: ExampleId) => change((c) => ({ ...c, sql: EXAMPLES[id].sql, files: EXAMPLES[id].files })), [change]),
+    loadFiles,
     runAll: useCallback(() => execute({}), [execute]),
     runNext: useCallback(() => execute(run, 1), [execute, run]),
     reset,

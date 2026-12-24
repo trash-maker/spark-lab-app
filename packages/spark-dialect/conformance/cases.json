@@ -1,5 +1,6 @@
 {
   "setup": "SELECT * FROM VALUES ('MI', 10, 1), ('MI', 20, NULL), ('RM', 5, 3) AS v(p, n, m)",
+  "nested": "SELECT 1 AS id, named_struct('nome', 'Anna', 'anno', 1980) AS ana, array(named_struct('k', 'BON', 'v', 10.5D), named_struct('k', 'CAR', 'v', -2.0D)) AS mov UNION ALL SELECT 2, named_struct('nome', 'Luca', 'anno', 1975), array(named_struct('k', 'ATM', 'v', 1.0D)) UNION ALL SELECT 3, NULL, array()",
   "expressions": [
     "5/2",
     "nvl(null,'a')",
@@ -83,6 +84,25 @@
     "pipe": "FROM t |> WHERE n > 5 |> AGGREGATE sum(n) AS s GROUP BY p",
     "with recursive": "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 3) SELECT n FROM r ORDER BY n",
     "select except": "SELECT * EXCEPT (n, m) FROM t WHERE p = 'RM'",
-    "listagg": "SELECT listagg(p, ',') AS l FROM t WHERE p = 'MI'"
+    "listagg": "SELECT listagg(p, ',') AS l FROM t WHERE p = 'MI'",
+    "struct field": "SELECT id, ana.nome, n.ana.anno FROM n ORDER BY id",
+    "struct field, altre maiuscole": "SELECT ID, ANA.NOME FROM n ORDER BY id",
+    "struct star": "SELECT id, ana.* FROM n ORDER BY id",
+    "lateral view explode struct": "SELECT id, m.k, m.v FROM n LATERAL VIEW explode(mov) x AS m ORDER BY id, m.k",
+    "lateral view explode struct star": "SELECT id, m.* FROM n LATERAL VIEW explode(mov) x AS m ORDER BY id, m.k",
+    "lateral view outer explode struct": "SELECT id, m.k FROM n LATERAL VIEW OUTER explode(mov) x AS m ORDER BY id, m.k",
+    "lateral view posexplode struct": "SELECT id, i, m.k FROM n LATERAL VIEW posexplode(mov) x AS i, m ORDER BY id, i",
+    "lateral view inline": "SELECT id, k, v FROM n LATERAL VIEW inline(mov) x AS k, v ORDER BY id, k",
+    "explode in select": "SELECT id, m.k FROM (SELECT id, explode(mov) AS m FROM n) ORDER BY id, m.k",
+    "explode_outer in select": "SELECT id, m.k FROM (SELECT id, explode_outer(mov) AS m FROM n) ORDER BY id, m.k",
+    "posexplode in select": "SELECT id, pos, col.k FROM (SELECT id, posexplode(mov) FROM n) ORDER BY id, pos",
+    "inline in select": "SELECT * FROM (SELECT id, inline(mov) FROM n) ORDER BY id, k",
+    "campo di un array di struct": "SELECT id, size(mov.k) AS s, mov.k[0] AS k FROM n WHERE id < 3 ORDER BY id",
+    "elementi di un array di struct": "SELECT id, mov[0].k AS a, element_at(mov, 1).v AS b, size(mov) AS s FROM n WHERE id < 3 ORDER BY id",
+    "funzioni su array di struct": "SELECT id, size(filter(mov, m -> m.v > 0)) AS f, aggregate(mov, 0D, (a, m) -> a + m.v) AS s, exists(mov, m -> m.k = 'BON') AS e, transform(mov, m -> m.v)[0] AS t FROM n WHERE id < 3 ORDER BY id",
+    "somma dopo explode": "SELECT id, sum(m.v) AS s, count(*) AS c FROM n LATERAL VIEW explode(mov) x AS m GROUP BY id ORDER BY id",
+    "ordine per un campo di struct star": "SELECT id, m.* FROM n LATERAL VIEW explode(mov) x AS m ORDER BY id, k",
+    "aggregate con risultato finale": "SELECT id, aggregate(mov, 0D, (Acc, m) -> acc + m.v, a -> a * 2) AS s, aggregate(array(1, 2, 3), 0, (a, x) -> a + x, a -> concat('t', a)) AS t FROM n ORDER BY id",
+    "aggregate su array vuoti e nulli": "SELECT aggregate(array(), 5, (a, x) -> a + 1) AS a, aggregate(CAST(NULL AS ARRAY<INT>), 5, (a, x) -> a + x) AS b, aggregate(split('a,b', ','), '', (a, x) -> concat(a, x)) AS c, aggregate(array(1, NULL), 0, (a, x) -> a + x) AS d"
   }
 }
