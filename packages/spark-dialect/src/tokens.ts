@@ -41,3 +41,12 @@ export function lineAt(sql: string, offset: number): number {
   for (let i = 0; i < offset; i++) if (sql[i] === '\n') line++;
   return line;
 }
+
+/** Posizione di un commento `/*` mai chiuso: nasconderebbe tutto il resto dello script. */
+export function findUnclosedComment(sql: string): number | null {
+  for (const match of sql.matchAll(PATTERN)) {
+    const comment = match[1];
+    if (comment?.startsWith('/*') && (comment.length < 4 || !comment.endsWith('*/'))) return match.index;
+  }
+  return null;
+}

@@ -11,3 +11,4 @@
 *.gif binary
 *.whl binary
 *.wasm binary
+packages/spark-dialect/grammar/*/*.js linguist-generated=true

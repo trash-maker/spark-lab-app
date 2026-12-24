@@ -448,5 +448,626 @@
     "MI,MI"
    ]
   ]
+ },
+ "syntax": {
+  "SELECT 1 AS x,, 2 AS y": [
+   1,
+   14
+  ],
+  "SELECT a, FROM t": null,
+  "SELECT , a FROM t": [
+   1,
+   7
+  ],
+  "SELECT (1 + 2 AS x": [
+   1,
+   18
+  ],
+  "SELECT (1 + 2)) AS x": [
+   1,
+   14
+  ],
+  "SELECT a FROM (SELECT 1 AS a": [
+   1,
+   28
+  ],
+  "SELECT 1 AS x\nFORM t WHERE": [
+   2,
+   0
+  ],
+  "SELECT a FORM t": [
+   1,
+   14
+  ],
+  "SELECT a, b FORM t WHERE a = 1": [
+   1,
+   17
+  ],
+  "SELECT a FROM t WHERE": null,
+  "SELECT a FROM t WHER a = 1": [
+   1,
+   21
+  ],
+  "SELECT a FROM t WHERE a = ": [
+   1,
+   26
+  ],
+  "SELECT a FROM t WHERE a > > 1": [
+   1,
+   26
+  ],
+  "SELECT a FROM t WHERE AND a = 1": [
+   1,
+   26
+  ],
+  "SELECT a FROM t WHERE a = 1 AND": [
+   1,
+   28
+  ],
+  "SELECT a FROM t WHERE a = 1 b = 2": [
+   1,
+   28
+  ],
+  "SELECT a FROM t GROUP a": [
+   1,
+   22
+  ],
+  "SELECT a FROM t GROUP BY": [
+   1,
+   22
+  ],
+  "SELECT a FROM t GROUP BY a,": [
+   1,
+   27
+  ],
+  "SELECT a FROM t GROUP BY a,, b": [
+   1,
+   27
+  ],
+  "SELECT a FROM t GRUOP BY a": [
+   1,
+   22
+  ],
+  "SELECT a FROM t ORDER a": [
+   1,
+   22
+  ],
+  "SELECT a FROM t ORDER BY": [
+   1,
+   22
+  ],
+  "SELECT a FROM t ORDER BY a DESCC": [
+   1,
+   27
+  ],
+  "SELECT a FROM t ORDER BY a,": [
+   1,
+   16
+  ],
+  "SELECT a FROM t ODER BY a": [
+   1,
+   21
+  ],
+  "SELECT a FROM t WHERE a = 1 WHERE b = 2": [
+   1,
+   28
+  ],
+  "SELECT a FROM t ORDER BY a WHERE a = 1": [
+   1,
+   27
+  ],
+  "SELECT a FROM t GROUP BY a WHERE a = 1": [
+   1,
+   27
+  ],
+  "SELECT a FROM t HAVING a > 1 GROUP BY a": [
+   1,
+   29
+  ],
+  "SELECT a FROM t LIMIT 1 ORDER BY a": [
+   1,
+   24
+  ],
+  "SELECT FROM t": null,
+  "SELECT": [
+   1,
+   6
+  ],
+  "SELECT a FROM": null,
+  "SELECT a FROM t,": [
+   1,
+   16
+  ],
+  "SELECT a FROM t JOIN": [
+   1,
+   20
+  ],
+  "SELECT a FROM t JOIN u ON": [
+   1,
+   25
+  ],
+  "SELECT a FROM t JOIN u ON t.a = u.a LEFT": [
+   1,
+   40
+  ],
+  "SELECT a FROM t LEFT u ON t.a = u.a": [
+   1,
+   21
+  ],
+  "SELECT a FROM t JION u ON t.a = u.a": [
+   1,
+   21
+  ],
+  "SELECT a FROM t INNER u ON t.a = u.a": [
+   1,
+   22
+  ],
+  "SELECT CASE WHEN a = 1 THEN 2 FROM t": [
+   1,
+   17
+  ],
+  "SELECT CASE WHEN a = 1 2 END FROM t": [
+   1,
+   17
+  ],
+  "SELECT CASE a = 1 THEN 2 END FROM t": [
+   1,
+   18
+  ],
+  "SELECT CASE END FROM t": null,
+  "SELECT CAST(a AS) FROM t": [
+   1,
+   16
+  ],
+  "SELECT CAST(a) FROM t": null,
+  "SELECT CAST(a INT) FROM t": [
+   1,
+   14
+  ],
+  "SELECT CAST(a AS pippo) FROM t": [
+   1,
+   17
+  ],
+  "SELECT CAST(a AS DECIMAL(9,2) FROM t": [
+   1,
+   30
+  ],
+  "SELECT sum(a FROM t": [
+   1,
+   13
+  ],
+  "SELECT sum(a,) FROM t": [
+   1,
+   13
+  ],
+  "SELECT concat(a,,b) FROM t": [
+   1,
+   16
+  ],
+  "SELECT a b c FROM t": [
+   1,
+   11
+  ],
+  "SELECT a AS FROM t": null,
+  "SELECT 'abc FROM t": [
+   1,
+   7
+  ],
+  "SELECT `abc FROM t": [
+   1,
+   7
+  ],
+  "SELECT a FROM t WHERE a IN ()": [
+   1,
+   24
+  ],
+  "SELECT a FROM t WHERE a IN (1,)": [
+   1,
+   30
+  ],
+  "SELECT a FROM t WHERE a IN 1": [
+   1,
+   24
+  ],
+  "SELECT a FROM t WHERE a BETWEEN 1": [
+   1,
+   33
+  ],
+  "SELECT a FROM t WHERE a BETWEEN 1 OR 2": [
+   1,
+   34
+  ],
+  "SELECT a FROM t WHERE a IS": [
+   1,
+   24
+  ],
+  "SELECT a FROM t WHERE a IS 1": [
+   1,
+   24
+  ],
+  "SELECT a FROM t WHERE a NOT": [
+   1,
+   24
+  ],
+  "SELECT a FROM t WHERE NOT": null,
+  "SELECT a FROM t WHERE a LIKE": [
+   1,
+   24
+  ],
+  "SELECT a + FROM t": null,
+  "SELECT a * / b FROM t": [
+   1,
+   11
+  ],
+  "SELECT * a FROM t": null,
+  "SELECT a FROM t UNION": [
+   1,
+   21
+  ],
+  "SELECT a FROM t UNION SELECT": [
+   1,
+   28
+  ],
+  "SELECT a FROM t UNION u": [
+   1,
+   22
+  ],
+  "WITH c AS SELECT 1 SELECT * FROM c": [
+   1,
+   10
+  ],
+  "WITH c AS (SELECT 1) , SELECT * FROM c": [
+   1,
+   30
+  ],
+  "WITH c AS (SELECT 1)": [
+   1,
+   20
+  ],
+  "WITH c (SELECT 1) SELECT * FROM c": null,
+  "WITH c AS (SELECT 1), d AS (SELECT 2), SELECT * FROM c": [
+   1,
+   46
+  ],
+  "SELECT row_number() OVER ORDER BY a FROM t": [
+   1,
+   36
+  ],
+  "SELECT row_number() OVER (ORDER a) FROM t": [
+   1,
+   25
+  ],
+  "SELECT row_number() OVER (PARTITION a ORDER BY a) FROM t": [
+   1,
+   25
+  ],
+  "SELECT row_number() OVER (PARTITION BY ORDER BY a) FROM t": [
+   1,
+   45
+  ],
+  "SELECT row_number() OVER (ORDER BY a PARTITION BY b) FROM t": [
+   1,
+   37
+  ],
+  "SELECT sum(a) OVER (ORDER BY a ROWS 1) FROM t": [
+   1,
+   37
+  ],
+  "SELECT sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING) FROM t": [
+   1,
+   55
+  ],
+  "SELECT DISTINCT FROM t": null,
+  "SELECT a FROM t LIMIT": null,
+  "SELECT a FROM t LIMIT 1 2": [
+   1,
+   24
+  ],
+  "SELECT a:: FROM t": [
+   1,
+   11
+  ],
+  "SELECT a[ FROM t": [
+   1,
+   15
+  ],
+  "SELECT a[1 FROM t": [
+   1,
+   11
+  ],
+  "SELECT a FROM t WHERE (a = 1": [
+   1,
+   28
+  ],
+  "SELECT a FROM t WHERE a = 1)": [
+   1,
+   27
+  ],
+  "SELECT a FROM t WHERE a == 1": null,
+  "SELECT a FROM t WHERE a = = 1": [
+   1,
+   26
+  ],
+  "SELECT a FROM t WHERE a =! 1": [
+   1,
+   25
+  ],
+  "SELECT a FROM t WHERE a <> 1 AND b != 2 AND c <=> 3": null,
+  "SELECT a.b. FROM t": null,
+  "SELECT .a FROM t": [
+   1,
+   7
+  ],
+  "SELECT a; b": [
+   1,
+   10
+  ],
+  "SELECT 1a FROM t": null,
+  "SELECT a-b FROM t": null,
+  "SELECT a FROM my-table": [
+   1,
+   16
+  ],
+  "SELECT a FROM t a b": [
+   1,
+   18
+  ],
+  "SELECT a FROM t AS": null,
+  "SELECT a FROM t WHERE EXISTS": null,
+  "SELECT a FROM t WHERE EXISTS (SELECT 1)": null,
+  "SELECT EXTRACT(YEAR a) FROM t": [
+   1,
+   20
+  ],
+  "SELECT EXTRACT(YEAR FROM a) FROM t": null,
+  "SELECT INTERVAL FROM t": null,
+  "SELECT a + INTERVAL 1 FROM t": [
+   1,
+   22
+  ],
+  "SELECT a + INTERVAL 1 DAY FROM t": null,
+  "SELECT a + INTERVAL 1 GIORNI FROM t": [
+   1,
+   22
+  ],
+  "SELECT DATE'2026-12-24', TIMESTAMP'2026-12-24 10:00:00'": null,
+  "SELECT a -> 1 FROM t": null,
+  "SELECT transform(a, x -> x + 1) FROM t": null,
+  "SELECT transform(a, x -> ) FROM t": [
+   1,
+   25
+  ],
+  "SELECT a FROM t LATERAL VIEW explode(b) AS c": null,
+  "SELECT a FROM t LATERAL VIEW explode(b) x AS c": null,
+  "SELECT a FROM t LATERAL explode(b) x AS c": [
+   1,
+   24
+  ],
+  "SELECT a FROM t WHERE a = 'it''s'": null,
+  "SELECT a FROM t WHERE a = 'it\\'s'": null,
+  "SELECT a FROM t WHERE a = \"x\"": null,
+  "SELECT a AS 'nome' FROM t": [
+   1,
+   12
+  ],
+  "SELECT a AS \"nome\" FROM t": [
+   1,
+   12
+  ],
+  "SELECT a AS `nome bello` FROM t": null,
+  "SELECT a FROM 't'": [
+   1,
+   14
+  ],
+  "SELECT a FROM t WHERE a RLIKE 'x' AND b ILIKE 'y%'": null,
+  "SELECT * FROM VALUES (1, 2), (3, 4) AS v(a, b)": null,
+  "SELECT * FROM VALUES (1, 2), (3, 4), AS v(a, b)": null,
+  "VALUES 1, 2": null,
+  "FROM t SELECT a": null,
+  "FROM t": null,
+  "SELECT a FROM t PIVOT (sum(b) FOR c IN ('x', 'y'))": null,
+  "SELECT a FROM t PIVOT (sum(b) c IN ('x', 'y'))": [
+   1,
+   32
+  ],
+  "SELECT a FROM t TABLESAMPLE (10 PERCENT)": null,
+  "SELECT a FROM t CROSS JOIN u": null,
+  "SELECT a FROM t LEFT ANTI JOIN u ON t.a = u.a": null,
+  "SELECT a FROM t LEFT SEMI JOIN u USING (a)": null,
+  "SELECT a FROM t JOIN u USING a": [
+   1,
+   29
+  ],
+  "SELECT a FROM t NATURAL JOIN u": null,
+  "SELECT a, count(*) FROM t GROUP BY a WITH ROLLUP": null,
+  "SELECT a, count(*) FROM t GROUP BY ROLLUP (a)": null,
+  "SELECT a, count(*) FROM t GROUP BY GROUPING SETS ((a), ())": null,
+  "SELECT a, count(*) FROM t GROUP BY ALL": null,
+  "SELECT count(DISTINCT a, b) FROM t": null,
+  "SELECT count(*) FILTER (WHERE a > 1) FROM t": null,
+  "SELECT count(*) FILTER (a > 1) FROM t": [
+   1,
+   23
+  ],
+  "SELECT a FROM t DISTRIBUTE BY a SORT BY b": null,
+  "SELECT a FROM t CLUSTER BY a": null,
+  "SELECT /*+ BROADCAST(u) */ a FROM t JOIN u ON t.a = u.a": null,
+  "SELECT a FROM t ORDER BY a DESC NULLS LAST LIMIT 10 OFFSET 5": null,
+  "SELECT a FROM t ORDER BY a NULLS": [
+   1,
+   16
+  ],
+  "SELECT sum(a) OVER w FROM t WINDOW w AS (PARTITION BY b)": null,
+  "SELECT struct(a, b).a, named_struct('x', 1).x, map('k', 1)['k'] FROM t": null,
+  "SELECT IF(a > 1, 'x', 'y') FROM t": null,
+  "SELECT a, year, date, data, month, day, type, value, key FROM t": null,
+  "SELECT t.* FROM t": null,
+  "SELECT a FROM t MINUS SELECT a FROM u": null,
+  "SELECT a FROM t EXCEPT ALL SELECT a FROM u": null,
+  "(SELECT a FROM t) UNION ALL (SELECT a FROM u) ORDER BY 1": null,
+  "SELECT a FROM t WHERE (a, b) IN (SELECT a, b FROM u)": null,
+  "SELECT stack(2, 1, 2) AS (x), a FROM t": null,
+  "SELECT * REPLACE (1 AS a) FROM t": [
+   1,
+   17
+  ],
+  "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY a) FROM t": null,
+  "SELECT 1L, 2S, 3.5BD, 1e3, 0.5D, X'1F'": null,
+  "SELECT a FROM t WHERE NOT a = 1 AND !b": null,
+  "SELECT ~a, a & b, a | b, a ^ b FROM t": null,
+  "SELECT a || b, a % 2, a DIV 2 FROM t": null,
+  "SELECT a FROM t WHERE a = 1 -- commento": null,
+  "SELECT select FROM t": null,
+  "SELECT a FROM t AS select": null,
+  "SELECT a FROM t from": null,
+  "SELECT max(a) max FROM t": null,
+  "SELECT a FROM t WHERE a LIKE ANY ('x%', 'y%')": null,
+  "SELECT a FROM t UNPIVOT (v FOR n IN (a, b))": null,
+  "SELECT date '2026-01-01' + 1": null,
+  "SELECT current_date, current_timestamp()": null,
+  "SELECT trim(BOTH 'x' FROM a), substring(a FROM 1 FOR 2), position('x' IN a) FROM t": null,
+  "SELECT CAST(a AS ARRAY<STRUCT<x: INT, y: STRING>>) FROM t": null,
+  "SELECT CAST(a AS VARCHAR) FROM t": [
+   1,
+   17
+  ],
+  "SELECT CAST(a AS NUMBER) FROM t": [
+   1,
+   17
+  ],
+  "SELECT CAST(a AS TEXT) FROM t": [
+   1,
+   17
+  ],
+  "SELECT CAST(a AS DATETIME) FROM t": [
+   1,
+   17
+  ],
+  "SELECT TOP 10 a FROM t": [
+   1,
+   11
+  ],
+  "SELECT a FROM t FETCH FIRST 5 ROWS ONLY": [
+   1,
+   22
+  ],
+  "SELECT a FROM t WHERE a ~ 'x'": [
+   1,
+   24
+  ],
+  "SELECT [1, 2]": [
+   1,
+   7
+  ],
+  "SELECT {'a': 1}": [
+   1,
+   7
+  ],
+  "SELECT a FROM t FOR UPDATE": [
+   1,
+   20
+  ],
+  "SELECT a INTO u FROM t": [
+   1,
+   14
+  ],
+  "SELECT DISTINCT ON (a) a FROM t": null,
+  "SELECT a FROM t WHERE a = @x": [
+   1,
+   26
+  ],
+  "SELECT $1 FROM t": [
+   1,
+   7
+  ],
+  "SELECT a FROM t WHERE a = :x": null,
+  "SELECT a FROM t WHERE a = ?": null,
+  "SELECT a? FROM t": [
+   1,
+   8
+  ],
+  "SELECT a FROM t FULL OUTER JOIN u ON t.a = u.a WHERE a IS NOT DISTINCT FROM b": null,
+  "CREATE OR REPLACE TEMP VIEW a AS SELECT 1": null,
+  "CREATE TEMP VIEW a USING csv OPTIONS (path 'x', header 'true', sep ';')": null,
+  "CREATE TEMP VIEW a USING csv OPTIONS (path 'x' header 'true')": [
+   1,
+   47
+  ],
+  "CREATE TEMP VIEW a USING csv OPTIONS (path 'x',)": [
+   1,
+   47
+  ],
+  "CREATE TEMP VIEW a USING csv OPTIONS path 'x'": [
+   1,
+   37
+  ],
+  "CREATE TEMP VIEW AS SELECT 1": [
+   1,
+   20
+  ],
+  "CREATE TEMP VEIW a AS SELECT 1": [
+   1,
+   12
+  ],
+  "CREATE TEMP VIEW a AS": [
+   1,
+   21
+  ],
+  "CREATE TEMP VIEW a SELECT 1": [
+   1,
+   19
+  ],
+  "CREATE REPLACE TEMP VIEW a AS SELECT 1": [
+   1,
+   7
+  ],
+  "SELEC 1": [
+   1,
+   0
+  ],
+  "CREATE TEMP VIEW a AS\nSELECT x,\n       y,\nFROM t\nWHERE x = 1": null,
+  "SELECT a FROM t QUALIFY row_number() OVER (ORDER BY a) = 1": null,
+  "FROM t |> WHERE a > 1 |> SELECT a": null,
+  "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 5) SELECT * FROM r": null,
+  "SELECT * EXCEPT (a) FROM t": null,
+  "SELECT CAST(a AS INT(10)) FROM t": [
+   1,
+   17
+  ],
+  "SELECT CAST(a AS ARRAY) FROM t": [
+   1,
+   17
+  ],
+  "SELECT CAST(a AS CHAR) FROM t": [
+   1,
+   17
+  ],
+  "SELECT CAST(a AS MAP<STRING, ARRAY<INT>>) FROM t": null,
+  "SELECT a >> 1, a >>> 1 FROM t": null,
+  "SELECT à FROM t": [
+   1,
+   7
+  ],
+  "SELECT a /* commento */ FROM t": null,
+  "SELECT '😀' AS x,, y": [
+   1,
+   16
+  ],
+  "INSERT INTO t VALUES (1, 2)": null,
+  "SELECT a FROM t WHERE a = 1.5 AND b = .5 AND c = 1.": null,
+  "SELECT $$x$$": [
+   1,
+   7
+  ],
+  "CREATE TEMP VIEW a AS SELECT CAST(x AS VARIANT) FROM t": null,
+  "SELECT 1 AS città": [
+   1,
+   12
+  ],
+  "SELECT 1 AS `città`": null,
+  "SELECT a FROM t WHERE a NOT IN ()": [
+   1,
+   24
+  ]
  }
 }
