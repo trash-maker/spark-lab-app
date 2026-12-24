@@ -1,0 +1,98 @@
+.page {
+  height: 100vh;
+  min-height: 640px;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  font-size: 0.875rem;
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+}
+
+.workspace > aside {
+  overflow-y: auto;
+}
+
+.main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.main > section {
+  flex: 1;
+}
+
+.pipeline {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.split {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.split > :first-child {
+  border-right: 1px solid var(--color-border);
+}
+
+.ansi {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.ansi input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.ansi + .version {
+  width: 130px;
+  font-weight: 600;
+}
+
+.issues {
+  max-height: 120px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 16px;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--color-error);
+  background: var(--red-50);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Schermi stretti: i pannelli si impilano e scorre la pagina. */
+@media (max-width: 900px) {
+  .page {
+    height: auto;
+  }
+
+  .workspace,
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pipeline {
+    grid-template-rows: none;
+  }
+
+  .split > * {
+    height: 420px;
+  }
+}

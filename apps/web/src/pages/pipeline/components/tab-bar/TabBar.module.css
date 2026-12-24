@@ -1,0 +1,42 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 0;
+  background: var(--color-elevated);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tab {
+  height: 38px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.active {
+  color: var(--color-primary-text);
+  border-bottom-color: var(--color-primary);
+}
+
+.aside {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 4px 4px;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
