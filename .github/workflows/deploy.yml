@@ -1,0 +1,81 @@
+name: Deploy GitHub Pages
+
+# Pubblica il sito solo per le release:
+# - Automatico: lo avvia il workflow "Release GitHub" dopo aver creato la release dell'ultima versione.
+# - Manuale: da Actions → Deploy GitHub Pages → Run workflow; senza tag ripubblica l'ultima release.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag della release da pubblicare
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag da pubblicare (vuoto = ultima release)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Sceglie la release
+        id: release
+        run: |
+          if [ -z "$TAG" ]; then
+            TAG="$(gh release view --json tagName --jq .tagName)" || {
+              echo "::error::Nessuna release pubblicata: crea prima una release."
+              exit 1
+            }
+          fi
+          if ! gh api "repos/$GH_REPO/git/ref/tags/$TAG" > /dev/null 2>&1; then
+            echo "::error::Il tag $TAG non esiste."
+            exit 1
+          fi
+          echo "Pubblico $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: npm ci
+      - name: Build
+        run: npm run build
+        env:
+          # Es. "/spark-lab-app": il sito è servito su https://<owner>.github.io/<repo>/
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+      - name: Fallback SPA per il routing lato client
+        run: cp apps/web/dist/index.html apps/web/dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

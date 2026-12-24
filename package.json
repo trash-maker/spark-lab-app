@@ -1,0 +1,34 @@
+{
+  "name": "spark-lab-app",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "npm@10.9.9",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "preview": "turbo run preview",
+    "prepare": "husky",
+    "commitlint": "commitlint --edit",
+    "release": "commit-and-tag-version",
+    "release:patch": "commit-and-tag-version --release-as patch",
+    "release:minor": "commit-and-tag-version --release-as minor",
+    "release:major": "commit-and-tag-version --release-as major",
+    "release:dry": "commit-and-tag-version --dry-run",
+    "test": "turbo run test"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "commit-and-tag-version": "^13.6.0",
+    "husky": "^9.1.7",
+    "turbo": "^2.11.14"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}
