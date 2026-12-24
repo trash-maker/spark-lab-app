@@ -91,6 +91,19 @@ export function PipelinePage() {
     pipeline.loadExample(id as ExampleId);
   };
 
+  const handleOpenProject = async (chosen: File) => {
+    const project = await pipeline.readProjectFile(chosen);
+    if (!project) return;
+    if (pipeline.hasOwnWork && !window.confirm(`Aprire ${chosen.name}? Sostituisce lo script e le sorgenti attuali.`)) return;
+    setOpenFile(null);
+    setSelected(null);
+    pipeline.openProject(project);
+  };
+  const handleAddFiles = (added: File[]) => {
+    const [first] = added;
+    if (added.length === 1 && first && /\.zip$/i.test(first.name)) void handleOpenProject(first);
+    else void pipeline.loadFiles(added);
+  };
   const handleRemove = (name: string) => {
     if (!window.confirm(`Rimuovere ${name}? Le modifiche che non hai scaricato vanno perse.`)) return;
     if (openFile === name) setOpenFile(null);
@@ -116,6 +129,8 @@ export function PipelinePage() {
         onReset={pipeline.reset}
         examples={EXAMPLE_LIST}
         onLoadExample={handleExample}
+        onOpenProject={(chosen) => void handleOpenProject(chosen)}
+        onDownloadProject={() => void pipeline.downloadProject()}
         theme={theme}
         onThemeChange={setTheme}
       />
@@ -124,7 +139,7 @@ export function PipelinePage() {
           sources={Object.values(files).map((f) => ({ name: f.name, detail: describeFile(f), kind: f.kind }))}
           selected={openFile}
           onSelect={setOpenFile}
-          onAddFiles={(added) => void pipeline.loadFiles(added)}
+          onAddFiles={handleAddFiles}
           onRemove={handleRemove}
           saveNote={SAVE_NOTES[pipeline.saveState]}
           onClear={handleClear}
@@ -159,7 +174,7 @@ export function PipelinePage() {
 
           {(issues.length > 0 || pipeline.engineError || pipeline.saveState === 'failed' || pipeline.loadProblems.length > 0) && (
             <ul className={styles.issues} role="alert">
-              {pipeline.saveState === 'failed' && <li>Il browser non permette di salvare: scarica script e file prima di chiudere la pagina.</li>}
+              {pipeline.saveState === 'failed' && <li>Il browser non permette di salvare: scarica il progetto prima di chiudere la pagina.</li>}
               {pipeline.loadProblems.map((problem) => (
                 <li key={problem}>
                   Non riesco ad aprire {problem}{' '}

@@ -20,6 +20,12 @@ export function outputCsv(columns: readonly string[], rows: readonly (readonly (
   return [columns, ...rows].map((row) => `${row.map(field).join(',')}\n`).join('');
 }
 
+/** Con la data, così più copie dello stesso lavoro si distinguono. */
+export function projectFileName(now: Date): string {
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+  return `spark-lab-${day}.zip`;
+}
+
 export function downloadFile(name: string, content: string | Uint8Array): void {
   // Un tipo generico: con text/plain alcuni browser cambiano l'estensione.
   const url = URL.createObjectURL(new Blob([content as BlobPart], { type: 'application/octet-stream' }));

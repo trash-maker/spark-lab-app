@@ -84,7 +84,9 @@ CREATE TEMP VIEW righe USING text OPTIONS (path 'app.log');
 - Script, sorgenti, versione e modalità si salvano da soli nel browser (IndexedDB) e si ritrovano riaprendo l'app. Niente va a un server.
 - **Cancella tutto** elimina i dati salvati. Anche svuotare i dati del sito, o una scheda in incognito, li fa perdere.
 - Con più schede aperte resta il lavoro dell'ultima che ha modificato qualcosa.
-- Si scaricano lo script, ogni sorgente nel suo formato (un EBCDIC mantiene gli stessi byte, tranne quelli modificati) e l'output completo di ogni step in CSV.
+- **Scarica progetto** mette script, sorgenti, versione e modalità in uno ZIP, da riaprire con **Apri progetto** su un altro computer. Dentro ci sono `pipeline.sql`, la cartella `sorgenti/` con i file nel loro formato e `progetto.json`: si può anche modificare a mano e comprimere di nuovo. I risultati degli step non ci sono, basta rieseguire.
+- Il progetto contiene i dati delle sorgenti in chiaro: controllali prima di condividerlo.
+- Si scaricano anche lo script, ogni sorgente nel suo formato (un EBCDIC mantiene gli stessi byte, tranne quelli modificati) e l'output completo di ogni step in CSV.
 - I file di testo e i CSV si leggono e si scaricano in UTF-8. Un CSV modificato si riscrive con le virgolette solo dove servono.
 
 ## Sviluppo
