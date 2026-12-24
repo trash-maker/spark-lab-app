@@ -1,9 +1,11 @@
+import { fromJsonText } from './from-json';
 import { getJsonObject } from './get-json-object';
 
 type TextFunction = (...values: string[]) => string | null;
 
 /** Funzioni di Spark scritte in JavaScript, perché DuckDB-WASM non ha un equivalente. Se un argomento è null il risultato è null. */
 const TEXT_FUNCTIONS: Record<string, TextFunction> = {
+  spark_from_json: fromJsonText,
   spark_get_json_object: getJsonObject,
 };
 

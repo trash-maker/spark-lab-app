@@ -1,5 +1,5 @@
 import type { NodeOutput, PipelineNode } from '@spark-lab/pipeline';
-import type { QueryStatement } from '@spark-lab/spark-dialect';
+import { quoteName, type QueryStatement, type SparkVersion } from '@spark-lab/spark-dialect';
 import { COBOL_FORMATS, openCobolSource } from '../lib/cobol-source';
 import { csvForEngine, csvReadSql } from '../lib/csv-source';
 import type { SourceFiles } from '../lib/source-files';
@@ -13,15 +13,19 @@ import { createTranslator } from './translator';
 /** Righe mostrate per ogni output: il conteggio resta quello reale. */
 export const PREVIEW_ROWS = 200;
 
+interface RunContext {
+  ansi: boolean;
+  version: SparkVersion;
+  files: SourceFiles;
+}
+
 export interface Engine {
   /** Elimina i risultati delle esecuzioni precedenti. */
   clear: () => Promise<void>;
-  execute: (node: PipelineNode, context: { ansi: boolean; files: SourceFiles }) => Promise<NodeOutput>;
+  execute: (node: PipelineNode, context: RunContext) => Promise<NodeOutput>;
   /** Tutte le righe di un nodo già eseguito. */
   readAll: (node: PipelineNode) => Promise<{ columns: string[]; rows: (string | null)[][] }>;
 }
-
-const quoteName = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 /** DuckDB esegue, sqlglot traduce. Ogni nodo diventa una tabella, letta da quelli successivi. */
 export async function createEngine(): Promise<Engine> {
@@ -35,7 +39,7 @@ export async function createEngine(): Promise<Engine> {
     return read.map((row) => row.map((value, i) => (value === null ? null : toSparkText(value, columns[i]!.type))));
   };
 
-  const readSource = async (node: PipelineNode & { kind: 'source' }, files: SourceFiles, ansi: boolean) => {
+  const readSource = async (node: PipelineNode & { kind: 'source' }, { files, ansi }: RunContext) => {
     const { format, options } = node.statement;
     const registered = `${node.id}.csv`;
     const register = (text: string) => registerText(registered, text);
@@ -61,12 +65,14 @@ export async function createEngine(): Promise<Engine> {
     return load(table);
   };
 
-  const translateStep = async ({ query: sparkSql, queryLine }: QueryStatement, ansi: boolean) => {
+  const translateStep = async ({ query: sparkSql, queryLine }: QueryStatement, { ansi, version }: RunContext) => {
     try {
-      return await translator.translate(sparkSql, ansi);
+      return await translator.translate(sparkSql, ansi, version);
     } catch (error) {
       // La sintassi è già stata controllata con la grammatica di Spark: qui il limite è del traduttore.
       const message = error instanceof Error ? error.message : String(error);
+      // Un errore con il codice c'è anche in Spark, che controlla gli argomenti dopo la sintassi.
+      if (/^\[[A-Z_.]+\]/.test(message)) throw new Error(message);
       const line = /Line (\d+), Col/.exec(message)?.[1];
       const where = line ? ` (riga ${queryLine + Number(line) - 1})` : '';
       throw new Error(`Spark accetta questa query, ma Spark Lab non sa ancora tradurla${where}.\n\n${message.replace(/ Line \d+, Col: \d+\./, '')}`);
@@ -79,8 +85,8 @@ export async function createEngine(): Promise<Engine> {
       for (const [name] of tables) if (name) await query(`DROP TABLE IF EXISTS ${quoteName(name)}`);
     },
 
-    execute: async (node, { ansi, files }) => {
-      const sql = node.kind === 'source' ? await readSource(node, files, ansi) : await translateStep(node.statement, ansi);
+    execute: async (node, context) => {
+      const sql = node.kind === 'source' ? await readSource(node, context) : await translateStep(node.statement, context);
       const table = quoteName(node.id);
       await query(`CREATE OR REPLACE TABLE ${table} AS ${sql}`);
       const columns = await describe(table);

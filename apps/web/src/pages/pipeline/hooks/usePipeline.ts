@@ -92,7 +92,7 @@ export function usePipeline() {
         if (!isCurrent()) return;
         setActivity('running');
         if (Object.keys(initial).length === 0) await engine.clear();
-        await runPipeline(plan, (node) => engine.execute(node, { ansi, files }), initial, {
+        await runPipeline(plan, (node) => engine.execute(node, { ansi, version, files }), initial, {
           limit,
           signal,
           onChange: (state) => isCurrent() && setRun(state),
@@ -106,7 +106,7 @@ export function usePipeline() {
           if (isCurrent()) setActivity('idle');
         });
     },
-    [ansi, files, getEngine, plan],
+    [ansi, files, getEngine, plan, version],
   );
 
   /** Aggiunge i file e, per quelli che lo script non legge ancora, l'istruzione di lettura. */

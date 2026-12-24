@@ -3,6 +3,8 @@
  * la ricerca si ferma non conta, nemmeno se è scritto male.
  */
 
+import { copy, JsonError, Reader } from './json-reader';
+
 type Step = { kind: 'key' | 'subscript' | 'wildcard' } | { kind: 'name'; name: string } | { kind: 'index'; index: number };
 
 const KEY: Step = { kind: 'key' };
@@ -54,140 +56,6 @@ function parsePath(path: string): Step[] | null {
   return steps;
 }
 
-class JsonError extends Error {}
-
-type Token =
-  | { kind: '{' | '}' | '[' | ']' }
-  | { kind: 'field'; name: string }
-  | { kind: 'string'; value: string }
-  /** Numeri, true, false e null, già nella forma in cui si riscrivono. */
-  | { kind: 'literal'; text: string };
-
-const ESCAPES: Record<string, string> = { b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', '"': '"', '\\': '\\', '/': '/', "'": "'" };
-
-const SPACES = new Set([0x20, 0x09, 0x0a, 0x0d]);
-
-/** I caratteri che si copiano così come sono, tra due escape. */
-const PLAIN = { '"': /[^"\\]+/y, "'": /[^'\\]+/y };
-
-const LITERAL = /(?:true|false|null)(?![\p{L}\p{N}_$])|(-?(?:0|[1-9]\d*))(\.\d+)?([eE][+-]?\d+)?/uy;
-
-/** Lettore di JSON a passi. Accetta anche gli apici singoli e i caratteri di controllo nei testi, come Spark. */
-class Reader {
-  current: Token | null = null;
-  private at = 0;
-  private readonly open: { kind: '{' | '['; isEmpty: boolean }[] = [];
-
-  constructor(private readonly text: string) {
-    this.next();
-  }
-
-  next(): Token | null {
-    this.current = this.read();
-    return this.current;
-  }
-
-  /** Dall'apertura di un oggetto o di un array passa alla sua chiusura. */
-  skipChildren(): void {
-    if (this.current?.kind !== '{' && this.current?.kind !== '[') return;
-    for (let depth = 1; depth > 0; ) {
-      const { kind } = this.next()!;
-      if (kind === '{' || kind === '[') depth += 1;
-      else if (kind === '}' || kind === ']') depth -= 1;
-    }
-  }
-
-  private read(): Token | null {
-    const parent = this.open.at(-1);
-    this.skipSpace();
-    if (this.at >= this.text.length) {
-      if (parent) throw new JsonError();
-      return null;
-    }
-    // Dopo il nome di un campo viene il suo valore.
-    if (this.current?.kind === 'field') return this.readValue();
-    if (!parent) return this.readValue();
-    if (this.text[this.at] === (parent.kind === '{' ? '}' : ']')) {
-      this.at += 1;
-      this.open.pop();
-      return { kind: parent.kind === '{' ? '}' : ']' };
-    }
-    if (!parent.isEmpty) this.expect(',');
-    parent.isEmpty = false;
-    if (parent.kind === '[') return this.readValue();
-    const name = this.readString();
-    this.expect(':');
-    return { kind: 'field', name };
-  }
-
-  private skipSpace(): void {
-    while (SPACES.has(this.text.charCodeAt(this.at))) this.at += 1;
-  }
-
-  private expect(char: string): void {
-    this.skipSpace();
-    if (this.text[this.at] !== char) throw new JsonError();
-    this.at += 1;
-    this.skipSpace();
-  }
-
-  private readValue(): Token {
-    const char = this.text[this.at];
-    if (char === '{' || char === '[') {
-      this.at += 1;
-      this.open.push({ kind: char, isEmpty: true });
-      return { kind: char };
-    }
-    if (char === '"' || char === "'") return { kind: 'string', value: this.readString() };
-    LITERAL.lastIndex = this.at;
-    const match = LITERAL.exec(this.text);
-    if (!match) throw new JsonError();
-    this.at = LITERAL.lastIndex;
-    if (match[1] === undefined) return { kind: 'literal', text: match[0] };
-    // Un numero deve finire: 12abc non è valido. Fuori da oggetti e array può seguirlo solo uno spazio.
-    if (!(this.open.length > 0 ? /[\s,\]}]|^$/ : /\s|^$/).test(this.text[this.at] ?? '')) throw new JsonError();
-    const isWhole = match[2] === undefined && match[3] === undefined;
-    return { kind: 'literal', text: isWhole ? String(BigInt(match[0])) : javaDouble(Number(match[0])) };
-  }
-
-  private readString(): string {
-    const quote = this.text[this.at];
-    if (quote !== '"' && quote !== "'") throw new JsonError();
-    const plain = PLAIN[quote];
-    let value = '';
-    for (this.at += 1; this.text[this.at] !== quote; ) {
-      plain.lastIndex = this.at;
-      const run = plain.exec(this.text)?.[0];
-      if (run) {
-        value += run;
-        this.at += run.length;
-        continue;
-      }
-      if (this.text[this.at++] !== '\\') throw new JsonError();
-      const escape = this.text[this.at++] ?? '';
-      if (escape === 'u') {
-        const code = this.text.slice(this.at, this.at + 4);
-        if (!/^[\da-f]{4}$/i.test(code)) throw new JsonError();
-        value += String.fromCharCode(Number.parseInt(code, 16));
-        this.at += 4;
-      } else if (escape in ESCAPES) value += ESCAPES[escape];
-      else throw new JsonError();
-    }
-    this.at += 1;
-    return value;
-  }
-}
-
-/** Un numero con la virgola come lo scrive Java: 1.0, 1.0E10. */
-function javaDouble(value: number): string {
-  if (!Number.isFinite(value)) return `"${value > 0 ? '' : '-'}Infinity"`;
-  if (value === 0) return Object.is(value, -0) ? '-0.0' : '0.0';
-  const size = Math.abs(value);
-  if (size >= 1e-3 && size < 1e7) return Number.isInteger(value) ? `${value}.0` : String(value);
-  const [digits, exponent] = value.toExponential().split('e') as [string, string];
-  return `${digits.includes('.') ? digits : `${digits}.0`}E${Number(exponent)}`;
-}
-
 /** Scrive i risultati mettendo le virgole negli array e uno spazio tra i valori fuori. */
 class Writer {
   text = '';
@@ -223,31 +91,6 @@ class Writer {
   }
 }
 
-const SHORT_ESCAPES: Record<string, string> = { '\b': '\\b', '\t': '\\t', '\n': '\\n', '\f': '\\f', '\r': '\\r', '"': '\\"', '\\': '\\\\' };
-
-const quote = (text: string, escapeAll: boolean) =>
-  `"${text.replace(escapeAll ? /[\0-\x1f"\\\ud800-\udfff]/g : /[\0-\x1f"\\]/g, (unit) => SHORT_ESCAPES[unit] ?? escapeUnit(unit))}"`;
-
-const escapeUnit = (unit: string) => `\\u${unit.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
-
-/** Riscrive il valore su cui si trova il lettore, senza spazi. */
-function copy(reader: Reader, escapeAll: boolean): string {
-  const token = reader.current;
-  if (token === null) throw new JsonError();
-  if (token.kind === 'string') return quote(token.value, escapeAll);
-  if (token.kind === 'literal') return token.text;
-  const items: string[] = [];
-  if (token.kind === '[') {
-    while (reader.next()!.kind !== ']') items.push(copy(reader, escapeAll));
-    return `[${items.join(',')}]`;
-  }
-  for (let field = reader.next()!; field.kind === 'field'; field = reader.next()!) {
-    reader.next();
-    items.push(`${quote(field.name, escapeAll)}:${copy(reader, escapeAll)}`);
-  }
-  return `{${items.join(',')}}`;
-}
-
 /** Come scrivere un testo trovato: da solo va senza virgolette, dentro un array con. */
 type Style = 'raw' | 'quoted' | 'flat';
 
@@ -259,7 +102,7 @@ function search(reader: Reader, writer: Writer, style: Style, path: readonly Ste
 
   if (!first) {
     if (token?.kind === 'string' && style === 'raw') {
-      writer.raw(token.value);
+      writer.raw(reader.textValue());
       return true;
     }
     if (kind === '[' && style === 'flat') return searchItems(reader, writer, style, path) > 0;
@@ -269,7 +112,7 @@ function search(reader: Reader, writer: Writer, style: Style, path: readonly Ste
 
   if (kind === '{' && first.kind === 'key') {
     let isFound = false;
-    while (reader.next()!.kind !== '}') {
+    while (reader.nextUntil('}')) {
       if (isFound) reader.skipChildren();
       else isFound = search(reader, writer, style, path.slice(1));
     }
@@ -303,7 +146,7 @@ function search(reader: Reader, writer: Writer, style: Style, path: readonly Ste
     if (reader.current!.kind === ']') return false;
     const isMany = third?.kind === 'subscript' && fourth?.kind === 'wildcard';
     const isFound = search(reader, writer, isMany ? 'quoted' : style, path.slice(2));
-    while (reader.next()!.kind !== ']') reader.skipChildren();
+    while (reader.nextUntil(']')) reader.skipChildren();
     return isFound;
   }
 
@@ -319,7 +162,7 @@ function search(reader: Reader, writer: Writer, style: Style, path: readonly Ste
 /** Cerca in ogni elemento dell'array e conta quelli in cui ha trovato qualcosa. */
 function searchItems(reader: Reader, writer: Writer, style: Style, path: readonly Step[]): number {
   let found = 0;
-  while (reader.next()!.kind !== ']') if (search(reader, writer, style, path)) found += 1;
+  while (reader.nextUntil(']')) if (search(reader, writer, style, path)) found += 1;
   return found;
 }
 
@@ -332,7 +175,7 @@ export function getJsonObject(json: string, path: string): string | null {
   try {
     // Mezza emoji da sola non è un testo valido: Spark dà null.
     const writer = new Writer(true);
-    return search(new Reader(json), writer, 'raw', lastPath.steps) && !/\p{Surrogate}/u.test(writer.text) ? writer.text : null;
+    return search(new Reader(json, { controlCharacters: true }), writer, 'raw', lastPath.steps) && !/\p{Surrogate}/u.test(writer.text) ? writer.text : null;
   } catch (error) {
     if (error instanceof JsonError) return null;
     throw error;
