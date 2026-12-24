@@ -3,7 +3,7 @@ import { ANSI_BY_DEFAULT, type SparkVersion } from '@spark-lab/spark-dialect';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Engine } from '../runtime/engine';
 import { EXAMPLES, type ExampleId } from '../lib/example';
-import { downloadFile, outputCsv } from '../lib/download';
+import { downloadFile, outputCsv, projectFileName } from '../lib/download';
 import { mergeIssues } from '../lib/issues';
 import { checkSources, readerOf, readSourceFile, sameContent, sourceStatement, type SourceFile, type SourceFiles } from '../lib/source-files';
 import type { Workspace } from '../lib/workspace-store';
@@ -130,6 +130,28 @@ export function usePipeline() {
     [change],
   );
 
+  /** Script, sorgenti e impostazioni in un solo file. */
+  const downloadProject = useCallback(async () => {
+    try {
+      const { writeProject } = await import('../lib/project-file');
+      downloadFile(projectFileName(new Date()), await writeProject(workspace));
+    } catch (error) {
+      setEngineError(`Download non riuscito: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }, [workspace]);
+
+  /** Legge un progetto senza ancora aprirlo; null se non ci riesce. */
+  const readProjectFile = useCallback(async (file: File): Promise<Workspace | null> => {
+    setLoadProblems([]);
+    try {
+      const { readProject } = await import('../lib/project-file');
+      return await readProject(new Uint8Array(await file.arrayBuffer()));
+    } catch (error) {
+      setLoadProblems([`${file.name}: ${error instanceof Error ? error.message : String(error)}.`]);
+      return null;
+    }
+  }, []);
+
   /** Scarica tutte le righe di uno step, non solo quelle mostrate. */
   const downloadOutput = useCallback(
     async (node: PipelineNode) => {
@@ -171,6 +193,9 @@ export function usePipeline() {
       clear();
     }, [clear, reset]),
     downloadOutput,
+    downloadProject,
+    readProjectFile,
+    openProject: useCallback((project: Workspace) => change(() => project), [change]),
     /** Carica un esempio lasciando versione e modalità scelte. */
     loadExample: useCallback((id: ExampleId) => change((c) => ({ ...c, sql: EXAMPLES[id].sql, files: EXAMPLES[id].files })), [change]),
     loadFiles,

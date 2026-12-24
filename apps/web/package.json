@@ -26,6 +26,7 @@
     "@spark-lab/spark-dialect": "*",
     "apache-arrow": "^17.0.0",
     "codemirror": "^6.0.2",
+    "fflate": "^0.8.4",
     "pyodide": "314.0.8",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

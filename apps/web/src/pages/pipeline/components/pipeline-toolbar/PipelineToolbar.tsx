@@ -1,3 +1,4 @@
+import { useRef, type ChangeEvent } from 'react';
 import { ThemeToggle, type ThemeOption } from '@/components/theme-toggle';
 import styles from './PipelineToolbar.module.css';
 
@@ -11,11 +12,22 @@ export interface PipelineToolbarProps {
   onReset: () => void;
   examples: { id: string; label: string }[];
   onLoadExample: (id: string) => void;
+  onOpenProject: (file: File) => void;
+  onDownloadProject: () => void;
   theme: ThemeOption;
   onThemeChange: (theme: ThemeOption) => void;
 }
 
 export function PipelineToolbar(props: PipelineToolbarProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) props.onOpenProject(file);
+    // Così si può riaprire lo stesso file.
+    event.target.value = '';
+  };
+
   return (
     <header className={styles.toolbar}>
       <h1 className={styles.brand}>
@@ -25,7 +37,16 @@ export function PipelineToolbar(props: PipelineToolbarProps) {
         </svg>
         Spark Lab
       </h1>
-      <div className={styles.examples} role="group" aria-label="Pipeline di esempio">
+      <div className={styles.actions} role="group" aria-label="Progetto">
+        <button type="button" className={styles.button} onClick={() => inputRef.current?.click()} title="Riapre un progetto scaricato da Spark Lab">
+          Apri progetto
+        </button>
+        <button type="button" className={styles.button} onClick={props.onDownloadProject} title="Scarica script, sorgenti e impostazioni in un solo file">
+          Scarica progetto
+        </button>
+        <input ref={inputRef} type="file" accept=".zip" className="srOnly" tabIndex={-1} aria-hidden="true" onChange={handleFile} />
+      </div>
+      <div className={styles.actions} role="group" aria-label="Pipeline di esempio">
         {props.examples.map(({ id, label }) => (
           <button key={id} type="button" className={styles.button} onClick={() => props.onLoadExample(id)} title="Sostituisce script e sorgenti con quelli dell'esempio">
             {label}
