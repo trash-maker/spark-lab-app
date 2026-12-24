@@ -21,6 +21,8 @@ export const COMPAT_MACROS: readonly string[] = [
   `CREATE OR REPLACE MACRO spark_index_ansi(a, i) AS CASE
      WHEN i < 0 OR i >= len(a) THEN error('[INVALID_ARRAY_INDEX] Indice ' || i || ' fuori da un array di ' || len(a) || ' elementi.')
      ELSE list_extract(a, i + 1) END`,
+  // explode_outer tiene una riga anche per gli array vuoti o nulli.
+  `CREATE OR REPLACE MACRO spark_outer(a) AS CASE WHEN len(a) > 0 THEN a ELSE [NULL] END`,
   `CREATE OR REPLACE MACRO pmod(a, b) AS ((a % b) + b) % b`,
   `CREATE OR REPLACE MACRO substring_index(s, d, n) AS CASE
      WHEN n > 0 THEN list_reduce(string_split(s, d)[1:n], lambda a, b : a || d || b)

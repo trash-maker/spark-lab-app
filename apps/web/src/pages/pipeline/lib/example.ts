@@ -1,3 +1,4 @@
+import { EBCDIC_EXAMPLE_FILES, EBCDIC_EXAMPLE_SQL } from './example-ebcdic';
 import { readCsvFile, type SourceFiles } from './source-files';
 
 // Dati inventati.
@@ -64,3 +65,16 @@ WHERE nome IS NOT NULL
 GROUP BY provincia
 ORDER BY pos;
 `;
+
+export interface Example {
+  label: string;
+  sql: string;
+  files: SourceFiles;
+}
+
+export const EXAMPLES = {
+  csv: { label: 'Esempio CSV', sql: EXAMPLE_SQL, files: EXAMPLE_FILES },
+  ebcdic: { label: 'Esempio EBCDIC', sql: EBCDIC_EXAMPLE_SQL, files: EBCDIC_EXAMPLE_FILES },
+} satisfies Record<string, Example>;
+
+export type ExampleId = keyof typeof EXAMPLES;

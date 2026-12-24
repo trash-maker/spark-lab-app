@@ -19,6 +19,43 @@ def _call(name, *args):
     return exp.Anonymous(this=name, expressions=[arg.copy() for arg in args])
 
 
+# aggregate() può accumulare un tipo diverso da quello degli elementi, list_reduce() no: per questo
+# accumulatore ed elemento viaggiano insieme in una struct.
+AGGREGATE = """list_reduce(
+    list_transform(_arr, lambda _x : {'acc': NULL, 'item': _x}),
+    lambda _p, _q : {'acc': _body, 'item': _q.item},
+    {'acc': _init, 'item': NULL}
+)"""
+
+
+def _bind(function, **values):
+    """Il corpo di una lambda con i parametri sostituiti."""
+    names = [parameter.name.lower() for parameter in function.expressions]
+    bound = dict(zip(names, values.values()))
+    body = exp.Paren(this=function.this.copy())
+    for identifier in list(body.find_all(exp.Identifier)):
+        is_field = isinstance(identifier.parent, exp.Dot) and identifier.arg_key == "expression"
+        if identifier.name.lower() in bound and not is_field:
+            identifier.replace(bound[identifier.name.lower()].copy())
+    return body
+
+
+def _aggregate(node):
+    parse = lambda sql: sqlglot.parse_one(sql, read="duckdb")
+    result = parse(AGGREGATE)
+    parts = {
+        "_arr": node.this,
+        "_init": node.args["initial"],
+        "_body": _bind(node.args["merge"], acc=parse("(_p).acc"), item=parse("(_q).item")),
+    }
+    for leaf in list(result.find_all(exp.Column, exp.Identifier)):
+        if leaf.name in parts and leaf.parent is not None and not isinstance(leaf.parent, exp.Column):
+            leaf.replace(parts[leaf.name].copy())
+    result = exp.Dot(this=exp.Paren(this=result), expression=exp.to_identifier("acc"))
+    finish = node.args.get("finish")
+    return _bind(finish, acc=result) if finish else result
+
+
 def _adapt(node, ansi):
     """Sostituisce le espressioni su cui Spark e DuckDB danno risultati diversi."""
     # try_cast non fallisce mai, nemmeno in modalità ANSI: sqlglot lo marca con safe=True.
@@ -54,6 +91,17 @@ def _adapt(node, ansi):
         if unit:
             node.set("unit", exp.Literal.string(unit))
         return node
+
+    if isinstance(node, exp.Reduce):
+        return _aggregate(node)
+
+    # Dentro LATERAL VIEW ci pensa sqlglot; nella SELECT restano queste funzioni.
+    if not isinstance(node.parent, exp.Lateral):
+        if isinstance(node, exp.ExplodeOuter):
+            return _call("unnest", _call("spark_outer", node.this))
+        # Con due livelli unnest() trasforma anche i campi della struct in colonne.
+        if isinstance(node, exp.Inline):
+            return exp.Anonymous(this="unnest", expressions=[node.this.copy(), exp.Kwarg(this=exp.var("max_depth"), expression=exp.Literal.number(2))])
 
     # GROUP BY a WITH ROLLUP / WITH CUBE → GROUP BY ROLLUP (a) / CUBE (a)
     if isinstance(node, exp.Group):

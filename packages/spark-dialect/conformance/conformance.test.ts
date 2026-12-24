@@ -25,6 +25,11 @@ const KNOWN_GAPS = new Set([
   // DuckDB-WASM non include l'estensione json: per ora la funzione dà errore.
   `3.5.3 get_json_object('{"a":1}','$.a')`,
   `4.3.0 get_json_object('{"a":1}','$.a')`,
+  // Servirebbero i tipi delle colonne, che il traduttore non conosce: anche qui errore, non un risultato sbagliato.
+  '3.5.3 campo di un array di struct',
+  '4.3.0 campo di un array di struct',
+  '3.5.3 ordine per un campo di struct star',
+  '4.3.0 ordine per un campo di struct star',
 ]);
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -52,6 +57,7 @@ beforeAll(async () => {
       .map((row: Iterable<[string, string | null]>) => [...row].map(([, value]) => value));
   for (const sql of [...ENGINE_SETTINGS, ...COMPAT_MACROS]) connection.query(sql);
   connection.query(`CREATE TABLE t AS ${translate(cases.setup, false)}`);
+  connection.query(`CREATE TABLE n AS ${translate(cases.nested, false)}`);
   connection.query('CREATE TABLE e AS SELECT [10, 20, 30] AS arr, 1 AS x');
 }, 60_000);
 

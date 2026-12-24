@@ -5,7 +5,7 @@
 Carichi le sorgenti, scrivi gli step in Spark SQL, avvii la pipeline e vedi stato e output di ogni step.
 Non serve un cluster: i dati restano nel browser.
 
-> Progetto in avvio. Oggi funziona con sorgenti **CSV**; EBCDIC, Parquet e testo sono i prossimi passi.
+> Progetto in avvio. Oggi funziona con sorgenti **CSV** ed **EBCDIC**; Parquet e testo sono i prossimi passi.
 
 ## Obiettivo della prima versione
 
@@ -33,16 +33,31 @@ Spark non gira nel browser. L'app traduce Spark SQL nel dialetto di DuckDB e lo 
 3. funzioni di compatibilità coprono le differenze di comportamento;
 4. [DuckDB-WASM](https://github.com/duckdb/duckdb-wasm) esegue gli step.
 
-I file EBCDIC sono letti da un decoder dedicato, i Parquet da [hyparquet](https://github.com/hyparam/hyparquet).
+I file EBCDIC sono letti da un decoder dedicato; per i Parquet è previsto [hyparquet](https://github.com/hyparam/hyparquet).
 
 La fedeltà si misura confrontando i risultati con quelli di Spark 3.5.3 e 4.3.0 reali.
 
-Due limiti noti rispetto a Spark, oltre a quelli sotto:
+Limiti noti rispetto a Spark, oltre a quelli sotto:
 
 - `get_json_object` non funziona ancora: DuckDB-WASM non include l'estensione json. Dà errore, non un risultato sbagliato.
+- sugli array di struct, `movimenti.importo` (un campo preso da tutti gli elementi) e l'ordinamento per una colonna di `m.*` danno errore: usa `transform(movimenti, m -> m.importo)` e `ORDER BY m.importo`.
 - alcuni tipi calcolati sono più larghi di quelli di Spark (la somma di un `decimal(9,2)` risulta `decimal(38,2)`, non `decimal(19,2)`).
 
 I `TIMESTAMP` sono sempre in UTC.
+
+## File EBCDIC
+
+Si leggono con la sintassi di [Cobrix](https://github.com/AbsaOSS/cobrix) 2.11.3, insieme al loro copybook:
+
+```sql
+CREATE TEMP VIEW conti USING cobol OPTIONS (
+  path 'conti.ebc', copybook 'conti.cpy', ebcdic_code_page 'cp1140', record_format 'V', is_rdw_big_endian 'true');
+```
+
+- **Record**: fissi (`F`, `FB`), variabili (`V`, `VB`) o con la lunghezza in un campo (`record_length_field`). Caricando un file, l'app propone il formato che torna con le intestazioni: va controllato, come la code page (`cp1140`).
+- **Campi**: testo, numeri zonati, `COMP`, `COMP-3`, `COMP-1`, `COMP-2`; `REDEFINES` anche per segmento, `OCCURS` anche con `DEPENDING ON`.
+- **Modifica**: ogni valore si riscrive nei byte del suo campo; i record si duplicano e si eliminano. I contatori che spostano i campi successivi e le lunghezze dei record sono in sola lettura.
+- Un'opzione di Cobrix non gestita è segnalata, non ignorata.
 
 ## Sviluppo
 
@@ -66,7 +81,8 @@ packages/spark-dialect/    lettura dello script, controllo per versione, traduzi
   conformance/             casi confrontati con Spark vero
   vendor/                  sqlglot 30.41.0 (licenza MIT, inclusa nel pacchetto)
 packages/pipeline/         grafo degli step ed esecuzione con stati ed errori
-packages/sources/          lettura e scrittura delle sorgenti (per ora CSV)
+packages/sources/          lettura e scrittura delle sorgenti (CSV, EBCDIC)
+  conformance/             casi EBCDIC confrontati con Cobrix vero
 packages/tsconfig/         configurazioni TypeScript condivise
 ```
 
@@ -77,6 +93,9 @@ Le page tengono lo stato, i componenti ricevono tutto via props; la logica che n
 `packages/spark-dialect/conformance/cases.json` elenca espressioni e query. I risultati attesi sono prodotti da Spark 3.5.3
 e 4.3.0 veri con `generate.py`; `npm test` li confronta con quelli del motore dell'app.
 Per aggiungere un caso, scrivilo in `cases.json` (o in `syntax.json` per la sola sintassi) e rigenera entrambe le versioni.
+
+Per i file EBCDIC vale lo stesso: `packages/sources/conformance/generate.py` contiene tracciati e dati inventati e li fa leggere a
+Cobrix; i test pretendono lo stesso schema e gli stessi valori, sia dal decoder sia dalla tabella caricata nel motore.
 
 ### Controllo della sintassi
 

@@ -3,10 +3,11 @@ import workerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url'
 import wasmUrl from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import type { NodeOutput, PipelineNode } from '@spark-lab/pipeline';
 import { COMPAT_MACROS, ENGINE_SETTINGS, type QueryStatement } from '@spark-lab/spark-dialect';
+import { COBOL_FORMATS, cobolForEngine, cobolReadSql, openCobolSource } from '../lib/cobol-source';
 import { csvForEngine, csvReadSql } from '../lib/csv-source';
 import type { SourceFiles } from '../lib/source-files';
 import { fileNameOf } from '../lib/source-files';
-import { toSparkType } from '../lib/spark-types';
+import { toSparkText, toSparkType } from '../lib/spark-types';
 import { createTranslator } from './translator';
 
 /** Righe mostrate per ogni output: il conteggio resta quello reale. */
@@ -43,14 +44,23 @@ export async function createEngine(): Promise<Engine> {
     return table.toArray().map((row: Iterable<[string, string | null]>) => [...row].map(([, value]) => value));
   };
 
-  const readSource = async (node: PipelineNode & { kind: 'source' }, files: SourceFiles) => {
+  const readSource = async (node: PipelineNode & { kind: 'source' }, files: SourceFiles, ansi: boolean) => {
     const { format, options } = node.statement;
+    const registered = `${node.id}.csv`;
+    const register = async (text: string) => {
+      await db.dropFile(registered);
+      await db.registerFileText(registered, text);
+    };
+    if (COBOL_FORMATS.includes(format)) {
+      const source = openCobolSource(options, files);
+      if (!source.ok) throw new Error(source.problem);
+      await register(cobolForEngine(source, ansi));
+      return cobolReadSql(registered, source);
+    }
     if (format !== 'csv') throw new Error(`Il formato ${format} non è ancora supportato.`);
     const file = files[fileNameOf(options.path ?? '')];
-    if (!file) throw new Error(`File non caricato: ${options.path ?? '(manca path)'}`);
-    const registered = `${node.id}.csv`;
-    await db.dropFile(registered);
-    await db.registerFileText(registered, csvForEngine(file, options));
+    if (file?.kind !== 'csv') throw new Error(`File non caricato: ${options.path ?? '(manca path)'}`);
+    await register(csvForEngine(file, options));
     return csvReadSql(registered, options);
   };
 
@@ -73,14 +83,16 @@ export async function createEngine(): Promise<Engine> {
     },
 
     execute: async (node, { ansi, files }) => {
-      const sql = node.kind === 'source' ? await readSource(node, files) : await translateStep(node.statement, ansi);
+      const sql = node.kind === 'source' ? await readSource(node, files, ansi) : await translateStep(node.statement, ansi);
       const table = quoteName(node.id);
       await connection.query(`CREATE OR REPLACE TABLE ${table} AS ${sql}`);
-      const columns = await rows(`SELECT column_name, column_type FROM (DESCRIBE ${table})`);
+      const described = await rows(`SELECT column_name, column_type FROM (DESCRIBE ${table})`);
       const [count] = await rows(`SELECT CAST(count(*) AS VARCHAR) FROM ${table}`);
+      const columns = described.map(([name, type]) => ({ name: name ?? '', type: toSparkType(type ?? '') }));
+      const preview = await rows(`SELECT CAST(COLUMNS(*) AS VARCHAR) FROM ${table} LIMIT ${PREVIEW_ROWS}`);
       return {
-        columns: columns.map(([name, type]) => ({ name: name ?? '', type: toSparkType(type ?? '') })),
-        rows: await rows(`SELECT CAST(COLUMNS(*) AS VARCHAR) FROM ${table} LIMIT ${PREVIEW_ROWS}`),
+        columns,
+        rows: preview.map((row) => row.map((value, i) => (value === null ? null : toSparkText(value, columns[i]!.type)))),
         rowCount: Number(count?.[0] ?? 0),
         executedSql: sql,
       };

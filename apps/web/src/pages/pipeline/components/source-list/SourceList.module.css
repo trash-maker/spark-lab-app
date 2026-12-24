@@ -60,8 +60,21 @@
   border-radius: 8px;
   font-size: 0.75rem;
   font-weight: 800;
+}
+
+.csv {
   background: var(--teal-100);
   color: var(--teal-800);
+}
+
+.copybook {
+  background: var(--violet-100);
+  color: var(--violet-800);
+}
+
+.ebcdic {
+  background: var(--orange-100);
+  color: var(--orange-800);
 }
 
 .text {
@@ -90,6 +103,11 @@
   border: 1px dashed var(--slate-300);
   border-radius: 10px;
   cursor: pointer;
+}
+
+.hint {
+  font-size: 0.75rem;
+  color: var(--color-muted);
 }
 
 .note {

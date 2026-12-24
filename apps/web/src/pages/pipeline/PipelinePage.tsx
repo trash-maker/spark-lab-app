@@ -2,19 +2,32 @@ import { summarize } from '@spark-lab/pipeline';
 import { SPARK_VERSIONS, type SparkVersion } from '@spark-lab/spark-dialect';
 import { useMemo, useState } from 'react';
 import { useTheme } from '@/theme';
+import { CopybookEditor } from './components/copybook-editor';
 import { PipelineGraph } from './components/pipeline-graph';
 import { PipelineToolbar, type PipelineToolbarProps } from './components/pipeline-toolbar';
+import { RecordEditor } from './components/record-editor';
 import { ResultPanel } from './components/result-panel';
 import { SourceGrid } from './components/source-grid';
 import { SourceList } from './components/source-list';
 import { SqlEditor } from './components/sql-editor';
 import { TabBar } from './components/tab-bar';
 import { usePipeline } from './hooks/usePipeline';
-import { formatDuration, formatRows } from './lib/format';
+import { useRecordEditor } from './hooks/useRecordEditor';
+import { describeLayout } from './lib/copybook-view';
+import { EXAMPLES, type ExampleId } from './lib/example';
+import { formatBytes, formatDuration, formatRows } from './lib/format';
 import { layoutGraph } from './lib/layout';
+import type { SourceFile } from './lib/source-files';
 import styles from './PipelinePage.module.css';
 
 const PIPELINE_TAB = 'pipeline.sql';
+
+const EXAMPLE_LIST = Object.entries(EXAMPLES).map(([id, { label }]) => ({ id, label }));
+
+function describeFile(file: SourceFile): string {
+  if (file.kind === 'csv') return formatRows(file.rows.length);
+  return file.kind === 'copybook' ? 'Copybook' : formatBytes(file.bytes.length);
+}
 
 export function PipelinePage() {
   const { theme, setTheme } = useTheme();
@@ -25,6 +38,8 @@ export function PipelinePage() {
 
   const layout = useMemo(() => layoutGraph(plan.nodes), [plan]);
   const file = openFile !== null ? files[openFile] : undefined;
+  const recordEditor = useRecordEditor(file, plan, files, pipeline.updateFile);
+  const copybookLayout = useMemo(() => (file?.kind === 'copybook' ? describeLayout(file.text) : null), [file]);
   // Senza una scelta si segue l'esecuzione: l'ultimo nodo raggiunto, o la fine della pipeline.
   const reached = plan.nodes.filter((node) => run[node.id] && run[node.id]?.status !== 'skipped').pop();
   const node = plan.nodes.find((n) => n.id === selected) ?? reached ?? plan.nodes[plan.nodes.length - 1] ?? null;
@@ -57,10 +72,10 @@ export function PipelinePage() {
     setSelected(null);
     pipeline.runNext();
   };
-  const handleExample = () => {
+  const handleExample = (id: string) => {
     setOpenFile(null);
     setSelected(null);
-    pipeline.loadExample();
+    pipeline.loadExample(id as ExampleId);
   };
 
   return (
@@ -73,16 +88,17 @@ export function PipelinePage() {
         onRun={handleRun}
         onStep={handleStep}
         onReset={pipeline.reset}
+        examples={EXAMPLE_LIST}
         onLoadExample={handleExample}
         theme={theme}
         onThemeChange={setTheme}
       />
       <div className={styles.workspace}>
         <SourceList
-          sources={Object.values(files).map((f) => ({ name: f.name, detail: formatRows(f.rows.length) }))}
+          sources={Object.values(files).map((f) => ({ name: f.name, detail: describeFile(f), kind: f.kind }))}
           selected={openFile}
           onSelect={setOpenFile}
-          onAddFile={(added) => void pipeline.loadFile(added)}
+          onAddFiles={(added) => void pipeline.loadFiles(added)}
         />
         <main className={styles.main}>
           <TabBar
@@ -120,9 +136,12 @@ export function PipelinePage() {
             </ul>
           )}
 
-          {file ? (
-            <SourceGrid name={file.name} rows={file.rows} onChange={(rows) => pipeline.setRows(file.name, rows)} />
-          ) : (
+          {file?.kind === 'csv' && <SourceGrid name={file.name} rows={file.rows} onChange={(rows) => pipeline.updateFile({ ...file, rows })} />}
+          {file?.kind === 'copybook' && copybookLayout && (
+            <CopybookEditor name={file.name} text={file.text} layout={copybookLayout} onChange={(text) => pipeline.updateFile({ ...file, text })} />
+          )}
+          {recordEditor && <RecordEditor {...recordEditor} />}
+          {!file && (
             <div className={styles.pipeline}>
               <div className={styles.split}>
                 <SqlEditor value={pipeline.sql} issues={issues} onChange={pipeline.setSql} />

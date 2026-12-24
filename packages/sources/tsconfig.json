@@ -1,4 +1,16 @@
 {
   "extends": "@spark-lab/tsconfig/base.json",
-  "include": ["src"]
+  "compilerOptions": {
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "src",
+    "conformance"
+  ]
 }
