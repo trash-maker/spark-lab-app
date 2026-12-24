@@ -120,6 +120,11 @@ def _json_type(kind):
     return {"kind": JSON_KINDS[dtype]}
 
 
+JSON_FORMATS = {"dateformat": "dateFormat", "timestampformat": "timestampFormat", "timestampntzformat": "timestampNtzFormat"}
+
+JSON_OPTIONS = {"mode", "columnnameofcorruptrecord", *JSON_FORMATS}
+
+
 def _json_options(options):
     if options is None:
         return {}
@@ -129,8 +134,8 @@ def _json_options(options):
     if not texts[0] or not all(isinstance(text, exp.Literal) and text.is_string for side in texts for text in side):
         raise sqlglot.ParseError("[INVALID_OPTIONS.NON_STRING_TYPE] Nomi e valori delle opzioni di from_json() devono essere testi.")
     for option in texts[0]:
-        if option.name.lower() not in ("mode", "columnnameofcorruptrecord"):
-            raise sqlglot.ParseError(f"L'opzione {option.name} di from_json() non è ancora supportata: ci sono mode e columnNameOfCorruptRecord.")
+        if option.name.lower() not in JSON_OPTIONS:
+            raise sqlglot.ParseError(f"L'opzione {option.name} di from_json() non è ancora supportata: ci sono mode, columnNameOfCorruptRecord, dateFormat, timestampFormat e timestampNTZFormat.")
     return {name.name.lower(): value.name for name, value in zip(*texts)}
 
 
@@ -158,6 +163,7 @@ def _read_json(node, version):
         "failFast": mode == "FAILFAST",
         "corruptColumn": corrupt,
         "legacyDateErrors": version.startswith("3."),
+        **{JSON_FORMATS[name]: value for name, value in options.items() if name in JSON_FORMATS},
     }
     text = exp.cast(node.this, exp.DType.TEXT) if isinstance(node.this, exp.Null) else node.this
     read = exp.Anonymous(this="spark_from_json", expressions=[text, exp.Literal.string(json.dumps(settings, ensure_ascii=False))])

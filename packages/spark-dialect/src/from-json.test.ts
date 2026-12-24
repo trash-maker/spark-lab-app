@@ -48,4 +48,15 @@ describe('fromJson', () => {
     expect(fromJsonText('[{"a":"è \\"x\\""},{}]', schema)).toBe('[{"a": "è \\"x\\""}, {"a": NULL}]');
     expect(fromJsonText('[{"a":"}"}]', schema)).toBe('["{\\"a\\": \\"}\\"}"]');
   });
+
+  it('legge date e orari nel formato indicato', () => {
+    const type = struct({ a: { kind: 'date' }, b: { kind: 'timestamp' } });
+    const options = { dateFormat: 'dd/MM/yyyy', timestampFormat: "dd/MM/yyyy 'alle' HH:mm" };
+    expect(read('{"a":"24/12/2026","b":"24/12/2026 alle 10:11"}', type, options)).toEqual(['2026-12-24', '2026-12-24 10:11:00']);
+    expect(read('{"a":"2026-12-24","b":"31/11/2026 alle 10:11"}', type, options)).toEqual([null, null]);
+  });
+
+  it('segnala i formati che Spark 3 non accetta più', () => {
+    expect(() => read('{"a":"2026"}', struct({ a: { kind: 'date' } }), { dateFormat: 'YYYY' })).toThrow('usa yyyy');
+  });
 });
