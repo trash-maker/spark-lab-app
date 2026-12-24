@@ -24,6 +24,7 @@
     "@spark-lab/pipeline": "*",
     "@spark-lab/sources": "*",
     "@spark-lab/spark-dialect": "*",
+    "apache-arrow": "^17.0.0",
     "codemirror": "^6.0.2",
     "pyodide": "314.0.8",
     "react": "^19.2.0",

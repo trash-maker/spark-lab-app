@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts", "./grammar": "./src/grammar.ts",
+    ".": "./src/index.ts",
+    "./grammar": "./src/grammar.ts",
     "./translate.py": "./python/translate.py",
     "./sqlglot.whl": "./vendor/sqlglot-30.41.0-py3-none-any.whl"
   },
@@ -19,6 +20,7 @@
     "@duckdb/duckdb-wasm": "1.32.0",
     "@spark-lab/tsconfig": "*",
     "@types/node": "^22.20.8",
+    "apache-arrow": "^17.0.0",
     "pyodide": "314.0.8",
     "typescript": "^5.9.0",
     "vitest": "^5.1.0"

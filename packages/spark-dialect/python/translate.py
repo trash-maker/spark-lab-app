@@ -4,6 +4,7 @@ import logging
 
 import sqlglot
 from sqlglot import exp
+from sqlglot.dialects.spark import Spark
 
 # Gli avvisi di sqlglot finirebbero nella console: gli errori veri arrivano come eccezioni.
 logging.getLogger("sqlglot").setLevel(logging.CRITICAL)
@@ -17,6 +18,17 @@ TRUNC_UNITS = {"YY": "YEAR", "YYYY": "YEAR", "MM": "MONTH", "MON": "MONTH"}
 
 def _call(name, *args):
     return exp.Anonymous(this=name, expressions=[arg.copy() for arg in args])
+
+
+def _get_json_object(args):
+    # sqlglot riscriverebbe il percorso nella forma di DuckDB: qui lo legge una nostra funzione, con le regole di Spark.
+    if len(args) != 2:
+        raise sqlglot.ParseError("get_json_object() vuole due argomenti: il testo JSON e il percorso.")
+    texts = [exp.cast(arg, exp.DType.TEXT) if isinstance(arg, exp.Null) else arg for arg in args]
+    return exp.Anonymous(this="spark_get_json_object", expressions=texts)
+
+
+Spark.Parser.FUNCTIONS["GET_JSON_OBJECT"] = _get_json_object
 
 
 # aggregate() può accumulare un tipo diverso da quello degli elementi, list_reduce() no: per questo

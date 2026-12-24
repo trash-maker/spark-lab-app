@@ -3,7 +3,8 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "@duckdb/duckdb-wasm/blocking": ["../../node_modules/@duckdb/duckdb-wasm/dist/duckdb-browser-blocking.d.ts"]
     }
   },
   "include": ["src"]
