@@ -31,7 +31,7 @@ export function PipelinePage() {
 
   const summary = summarize(plan, run);
   const busy = activity !== 'idle';
-  const canRun = plan.nodes.length > 0 && issues.length === 0;
+  const canRun = plan.nodes.length > 0 && issues.length === 0 && !pipeline.checking;
 
   const status = ((): PipelineToolbarProps['status'] => {
     const finished = plan.nodes.filter((n) => run[n.id] && run[n.id]?.status !== 'running').length;
@@ -125,7 +125,7 @@ export function PipelinePage() {
           ) : (
             <div className={styles.pipeline}>
               <div className={styles.split}>
-                <SqlEditor value={pipeline.sql} onChange={pipeline.setSql} />
+                <SqlEditor value={pipeline.sql} issues={issues} onChange={pipeline.setSql} />
                 <PipelineGraph layout={layout} run={run} selected={node?.id ?? null} onSelect={setSelected} />
               </div>
               <ResultPanel node={node} state={node ? run[node.id] : undefined} />

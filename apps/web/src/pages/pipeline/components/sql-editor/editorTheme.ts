@@ -34,6 +34,18 @@ const theme = EditorView.theme({
     color: 'var(--color-text)',
     border: '1px solid var(--color-border)',
   },
+  '.cm-lintRange-error': {
+    backgroundImage: 'none',
+    textDecoration: 'underline wavy var(--color-error)',
+    textUnderlineOffset: '3px',
+  },
+  '.cm-lintPoint-error:after': { borderBottomColor: 'var(--color-error)' },
+  '.cm-gutter-lint': { width: '14px' },
+  '.cm-gutter-lint .cm-gutterElement': { padding: '4px 2px' },
+  '.cm-lint-marker': { width: '10px', height: '10px' },
+  '.cm-lint-marker-error': { content: 'none', borderRadius: '50%', backgroundColor: 'var(--color-error)' },
+  '.cm-tooltip-lint, .cm-diagnostic': { maxWidth: '420px', fontFamily: 'inherit' },
+  '.cm-diagnostic-error': { borderLeftColor: 'var(--color-error)' },
   '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--indigo-100)', color: 'var(--color-text)' },
 });
 
