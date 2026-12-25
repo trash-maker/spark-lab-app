@@ -1,15 +1,22 @@
 name: Release GitHub
 
 # Crea la release GitHub di una versione, con le note prese da CHANGELOG.md.
-# - Automatico: al push di un tag vX.Y.Z (es. `git push --follow-tags origin main` dopo `npm run release`).
+# - Automatico: all'unione su main di una PR di versione, cioè quando l'ultimo commit è "chore(release): vX.Y.Z".
+#   Il tag viene creato qui, su quel commit: il rebase riscrive i commit, quindi non può esistere prima.
+# - Automatico: al push di un tag vX.Y.Z.
 # - Manuale: da Actions → Release GitHub → Run workflow, indicando il tag; se il tag non esiste
 #   ancora viene creato sul commit indicato in "target".
 # Dopo la release pubblica il sito su GitHub Pages (workflow deploy.yml), se è l'ultima versione stabile.
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*.*.*'
+    # Vale solo per main: ogni versione aggiorna il changelog. Per i tag GitHub ignora questo filtro.
+    paths:
+      - CHANGELOG.md
   workflow_dispatch:
     inputs:
       tag:
@@ -29,16 +36,29 @@ concurrency:
 
 jobs:
   release:
+    if: >-
+      github.event_name != 'push' || github.ref_type == 'tag' ||
+      startsWith(github.event.head_commit.message, 'chore(release): v')
     runs-on: ubuntu-latest
     outputs:
       deploy: ${{ steps.latest.outputs.deploy }}
       tag: ${{ steps.latest.outputs.tag }}
     env:
-      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
-      TARGET: ${{ inputs.target }}
+      TARGET: ${{ github.event_name == 'push' && github.ref_type == 'branch' && github.sha || inputs.target }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - name: Ricava il tag
+        env:
+          # Il nome del tag oppure, su main, il messaggio del commit di release.
+          SOURCE: ${{ github.event_name != 'push' && inputs.tag || github.ref_type == 'tag' && github.ref_name || github.event.head_commit.message }}
+        run: |
+          TAG="${SOURCE%%$'\n'*}"
+          TAG="${TAG#chore(release): }"
+          # GitHub aggiunge il numero della PR al titolo quando si unisce con squash: "v0.1.0 (#2)".
+          TAG="${TAG%% (#*}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
       - name: Controlla il tag
         id: tag
         run: |

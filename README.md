@@ -145,3 +145,11 @@ I commit seguono i [Conventional Commits](https://www.conventionalcommits.org/it
 - Pensato per prototipi e campioni di dati, non per grandi volumi.
 - Non simula partizioni, shuffle o prestazioni di un cluster.
 - Non esegue PySpark né Scala.
+
+### Rilasci
+
+1. Su un branch: `npm run release:minor -- --skip.tag` (o `release:patch`, `release:major`) aggiorna versione e `CHANGELOG.md` e crea il commit `chore(release): vX.Y.Z`.
+2. Si apre una pull request verso `main` e si unisce con **Rebase and merge**.
+3. All'unione il workflow **Release GitHub** crea da solo tag e release, poi pubblica il sito su GitHub Pages.
+
+Il commit di release deve essere l'ultimo della pull request. Se qualcosa si ferma, il workflow si può avviare anche a mano da Actions, indicando il tag.
