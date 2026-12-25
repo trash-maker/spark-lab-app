@@ -4,6 +4,12 @@ Tutte le modifiche rilevanti di questo progetto sono documentate in questo file.
 
 Il formato segue [Conventional Commits](https://www.conventionalcommits.org/it/v1.0.0/) e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.1.1](https://github.com/trash-maker/spark-lab-app/compare/v0.1.0...v0.1.1) (2026-12-25)
+
+### Funzionalità
+
+* **web:** usa il footer di ark-lab-app ([5685683](https://github.com/trash-maker/spark-lab-app/commit/568568334b696337f6a013a057692e3c26a059eb))
+
 ## 0.1.0 (2026-12-25)
 
 ### Funzionalità
