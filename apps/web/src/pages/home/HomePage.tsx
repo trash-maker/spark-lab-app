@@ -13,6 +13,8 @@ import { Hero } from './components/hero';
 import { LinkButton } from './components/link-button';
 import styles from './HomePage.module.css';
 
+const REPO_URL = 'https://github.com/trash-maker/spark-lab-app';
+
 const NAV_LINKS: NavLink[] = [
   { label: 'Cosa puoi fare', href: '#funzioni' },
   { label: 'Esempi', href: '#esempi' },
@@ -80,6 +82,7 @@ const FACTS: Fact[] = [
     paragraphs: [
       'Lo script viene tradotto ed eseguito da DuckDB, un database che gira nel browser. I risultati sono confrontati con quelli di Spark vero su centinaia di casi, ma alcune funzioni mancano ancora.',
       'Serve per scrivere e provare la logica SQL. Non dice nulla sulle prestazioni, e non esegue PySpark o Scala.',
+      'Spark Lab è un progetto indipendente, non affiliato ad Apache Spark.',
     ],
   },
 ];
@@ -124,7 +127,10 @@ export function HomePage() {
         <ExampleList id="esempi" title="Parti da un esempio" subtitle="Si apre nell’editor con dati inventati, pronto da eseguire." examples={EXAMPLES} />
         <Facts id="limiti" facts={FACTS} />
       </main>
-      <Footer text="Spark Lab è un progetto indipendente, non affiliato ad Apache Spark." link={{ label: 'Codice su GitHub', href: 'https://github.com/trash-maker/spark-lab-app' }} />
+      <Footer
+        copyright={`© ${new Date().getFullYear()} trash-maker`}
+        star={{ text: 'Ti piace Spark Lab? Lascia una stella su GitHub.', label: 'Metti una stella', href: REPO_URL }}
+      />
     </div>
   );
 }
