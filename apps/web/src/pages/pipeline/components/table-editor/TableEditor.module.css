@@ -133,19 +133,13 @@
   color: var(--color-muted);
 }
 
-.table input::placeholder,
-.null {
+.table input::placeholder {
   font-style: italic;
   color: var(--color-muted);
 }
 
 .table input[aria-invalid='true'] {
   border-color: var(--color-error);
-}
-
-.nested {
-  padding: 0 8px;
-  white-space: nowrap;
 }
 
 .problem {
