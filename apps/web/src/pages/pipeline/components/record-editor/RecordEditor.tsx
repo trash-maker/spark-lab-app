@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import type { HexLine, RecordField, RecordSummary } from '../../lib/record-view';
+import type { ListAction } from '@spark-lab/sources';
+import type { HexLine, RecordField, RecordSection, RecordSummary } from '../../lib/record-view';
+import { ListEditor } from '../list-editor';
+import { ValueInput } from '../value-input';
 import styles from './RecordEditor.module.css';
 
 export interface RecordEditorProps {
@@ -10,10 +12,13 @@ export interface RecordEditorProps {
   count: number;
   records: RecordSummary[];
   selected: number;
-  fields: RecordField[];
+  /** Il record aperto: campi singoli e liste, dall'alto in basso. */
+  sections: RecordSection[];
   onSelect: (index: number) => void;
   /** Restituisce il motivo se il valore non entra nel campo. */
   onEditField: (field: number, text: string) => string | null;
+  /** Restituisce il motivo se la lista non si può modificare così. */
+  onEditList: (list: number, action: ListAction) => string | null;
   onRemove: () => void;
   onDuplicate: () => void;
 }
@@ -65,23 +70,18 @@ export function RecordEditor(props: RecordEditorProps) {
             ))}
           </ol>
           <div className={styles.scroll}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Campo</th>
-                  <th scope="col">Tipo</th>
-                  <th scope="col">Byte</th>
-                  <th scope="col">Valore</th>
-                  <th scope="col">Esadecimale</th>
-                </tr>
-              </thead>
-              <tbody>
-                {props.fields.map((field, i) => (
-                  // La chiave cambia con i byte: il testo in modifica riparte dal valore salvato.
-                  <FieldRow key={`${selected}:${field.id}:${field.hex}`} field={field} onEdit={(text) => props.onEditField(i, text)} />
-                ))}
-              </tbody>
-            </table>
+            {props.sections.map((section) =>
+              section.kind === 'fields' ? (
+                <FieldTable key={`fields-${section.fields[0]!.id}`} fields={section.fields} selected={selected} onEditField={props.onEditField} />
+              ) : (
+                <ListEditor
+                  key={`list-${selected}-${section.list.id}`}
+                  list={section.list}
+                  onEditField={props.onEditField}
+                  onEditList={(action) => props.onEditList(section.list.id, action)}
+                />
+              ),
+            )}
           </div>
         </div>
       )}
@@ -89,46 +89,41 @@ export function RecordEditor(props: RecordEditorProps) {
   );
 }
 
-function FieldRow({ field, onEdit }: { field: RecordField; onEdit: (text: string) => string | null }) {
-  const [draft, setDraft] = useState(field.value ?? '');
-  const [problem, setProblem] = useState<string | null>(null);
-
-  const save = () => setProblem(draft === (field.value ?? '') ? null : onEdit(draft));
-  const cancel = () => {
-    setDraft(field.value ?? '');
-    setProblem(null);
-  };
-
+function FieldTable({ fields, selected, onEditField }: { fields: RecordField[] } & Pick<RecordEditorProps, 'selected' | 'onEditField'>) {
   return (
-    <tr>
-      <th scope="row">
-        {field.path && <span className={styles.path}>{field.path}.</span>}
-        {field.name}
-      </th>
-      <td className={styles.code}>{field.picture}</td>
-      <td className={styles.code}>{field.position}</td>
-      <td>
-        <input
-          aria-label={`Valore di ${field.path ? `${field.path}.` : ''}${field.name}`}
-          aria-invalid={problem !== null}
-          value={draft}
-          placeholder={field.value === null ? 'null' : ''}
-          readOnly={field.locked !== null}
-          title={field.locked ?? undefined}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={save}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') save();
-            if (event.key === 'Escape') cancel();
-          }}
-        />
-        {problem && (
-          <span className={styles.fieldProblem} role="alert">
-            {problem}
-          </span>
-        )}
-      </td>
-      <td className={styles.code}>{field.hex}</td>
-    </tr>
+    <table className={styles.table}>
+      <thead>
+        <tr>
+          <th scope="col">Campo</th>
+          <th scope="col">Tipo</th>
+          <th scope="col">Byte</th>
+          <th scope="col">Valore</th>
+          <th scope="col">Esadecimale</th>
+        </tr>
+      </thead>
+      <tbody>
+        {fields.map((field) => (
+          <tr key={field.id}>
+            <th scope="row">
+              {field.path && <span className={styles.path}>{field.path}.</span>}
+              {field.name}
+            </th>
+            <td className={styles.code}>{field.picture}</td>
+            <td className={styles.code}>{field.position}</td>
+            <td>
+              <ValueInput
+                // La chiave cambia con i byte: il testo in modifica riparte dal valore salvato.
+                key={`${selected}:${field.hex}`}
+                label={`Valore di ${field.path ? `${field.path}.` : ''}${field.name}`}
+                value={field.value}
+                locked={field.locked}
+                onEdit={(text) => onEditField(field.id, text)}
+              />
+            </td>
+            <td className={styles.code}>{field.hex}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

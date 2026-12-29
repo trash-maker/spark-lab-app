@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCobolReader, duplicateRecord, encodeValue, guessRecordFormat, looksLikeCopybook, parseCopybook, readCobolOptions, removeRecord, toHex } from '.';
+import { blankRecord, createCobolReader, duplicateRecord, editList, encodeValue, guessRecordFormat, looksLikeCopybook, parseCopybook, readCobolOptions, removeRecord, toHex, type ListAction } from '.';
 
 const COPYBOOK = `
        01  REC.
@@ -112,5 +112,110 @@ describe('record', () => {
   it('un file che non torna con il copybook è un errore', () => {
     expect(() => reader().rows(bytes(`${a}00`))).toThrow('non è un multiplo del record da 7');
     expect(() => reader({ record_format: 'V' }).rows(bytes(`00000000${a}`))).toThrow('RDW');
+  });
+});
+
+describe('liste', () => {
+  const LISTS = `
+       01  R.
+           05  ID     PIC X.
+           05  N      PIC 9.
+           05  L      OCCURS 0 TO 3 TIMES DEPENDING ON N.
+               10  C  PIC X.
+               10  V  PIC S9(3) COMP-3.
+           05  FINE   PIC X.
+`;
+  // A, due elementi (B=12, C=-3), Z.
+  const two = 'C1F2C2012CC3003DE9';
+  const one = 'C1F1C3003DE9';
+  const three = 'C1F3C2012CC3003D40000CE9';
+  const list = (hex: string, options: Record<string, string>, action: ListAction, { copybook = LISTS, index = 0, id = 0 } = {}) => {
+    const parsed = readCobolOptions(options);
+    if (!parsed.ok) throw new Error(parsed.problem);
+    const layout = parseCopybook(copybook, parsed.options.copybook);
+    const result = editList(bytes(hex), { copybook: layout, options: parsed.options, reader: createCobolReader(layout, parsed.options) }, index, id, action);
+    return result.ok ? toHex(result.bytes) : result.problem;
+  };
+  const compact = { variable_size_occurs: 'true' };
+  const remove: ListAction = { kind: 'remove', element: 0 };
+  const add: ListAction = { kind: 'add' };
+
+  it('aggiunge, toglie, duplica, sposta e svuota gli elementi', () => {
+    expect(list(two, compact, add)).toBe(three);
+    expect(list(two, compact, remove)).toBe(one);
+    expect(list(one, compact, remove)).toBe('C1F0E9');
+    expect(list('C1F0E9', compact, add)).toBe('C1F140000CE9');
+    expect(list(one, compact, { kind: 'duplicate', element: 0 })).toBe('C1F2C3003DC3003DE9');
+    expect(list(two, compact, { kind: 'up', element: 1 })).toBe('C1F2C3003DC2012CE9');
+    expect(list(two, compact, { kind: 'down', element: 0 })).toBe('C1F2C3003DC2012CE9');
+    expect(list(two, compact, { kind: 'clear', element: 1 })).toBe('C1F2C2012C40000CE9');
+  });
+
+  it('gli altri record non cambiano', () => {
+    expect(list(one + two + one, compact, remove, { index: 1 })).toBe(one + one + one);
+  });
+
+  it('rispetta i limiti del copybook', () => {
+    expect(list(three, compact, add)).toBe('L ha già il massimo di 3 elementi.');
+    const fixed = LISTS.replace('0 TO 3 TIMES DEPENDING ON N', '2 TIMES');
+    expect(list('C1F0C2012CC3003DE9', {}, add, { copybook: fixed })).toBe('L ha sempre 2 elementi.');
+    expect(list('C1F0C2012CC3003DE9', {}, remove, { copybook: fixed })).toBe('L ha sempre 2 elementi.');
+    expect(list('C1F0C2012CC3003DE9', {}, { kind: 'clear', element: 0 }, { copybook: fixed })).toBe('C1F040000CC3003DE9');
+    expect(list(one, compact, remove, { copybook: LISTS.replace('0 TO', '1 TO') })).toBe('L deve avere almeno 1 elemento.');
+  });
+
+  it('con lo spazio massimo riservato cambia solo il contatore', () => {
+    expect(list('C1F2C2012CC3003DFFFFFFE9', {}, add)).toBe('C1F3C2012CC3003D40000CE9');
+    expect(list('C1F2C2012CC3003DFFFFFFE9', {}, remove)).toBe('C1F1C3003D404040FFFFFFE9');
+  });
+
+  it('aggiorna le intestazioni di record e di blocco', () => {
+    const variable = { ...compact, record_format: 'V', is_rdw_big_endian: 'true' };
+    expect(list(`00090000${two}00060000${one}`, variable, add)).toBe(`000C0000${three}00060000${one}`);
+    expect(list(`000D0000${two}`, { ...variable, is_rdw_part_of_record_length: 'true' }, remove)).toBe(`000A0000${one}`);
+    expect(list(`00000900${two}`, { ...compact, record_format: 'V' }, add)).toBe(`00000C00${three}`);
+    const blocks = { ...compact, record_format: 'VB', is_rdw_big_endian: 'true', is_bdw_big_endian: 'true' };
+    expect(list(`000D0000${'00090000'}${two}`, blocks, add)).toBe(`00100000${'000C0000'}${three}`);
+  });
+
+  it('aggiorna il campo con la lunghezza del record', () => {
+    const copybook = LISTS.replace('05  ID     PIC X.', '05  LUNG   PIC 9(2).');
+    expect(list('F1F0F2C2012CC3003DE9', { ...compact, record_length_field: 'LUNG' }, add, { copybook })).toBe('F1F3F3C2012CC3003D40000CE9');
+  });
+
+  it('un record a lunghezza fissa usa il riempimento in coda', () => {
+    const padded = { variable_size_occurs: 'pad_record' };
+    expect(list(`${two}404040`, padded, add)).toBe(three);
+    expect(list(three, padded, remove)).toBe('C1F2C3003D40000CE9404040');
+    expect(list(two, { ...padded, record_length: '9' }, add)).toBe('Nel record da 9 byte non c’è spazio per un altro elemento.');
+  });
+
+  it('rinuncia se la modifica sposterebbe altri campi', () => {
+    const shared = LISTS.replace('05  FINE   PIC X.', '05  M PIC X OCCURS 0 TO 3 TIMES DEPENDING ON N.');
+    expect(list('C1F1C3003DE9', compact, add, { copybook: shared })).toContain('condivide spazio o contatore con L');
+  });
+
+  it('gestisce le liste dentro altre liste', () => {
+    const nested = `
+       01  R.
+           05  N      PIC 9.
+           05  L      OCCURS 0 TO 3 TIMES DEPENDING ON N.
+               10  K  PIC 9.
+               10  P  PIC X OCCURS 1 TO 3 TIMES DEPENDING ON K.
+           05  FINE   PIC X.
+`;
+    // Due elementi: [A], [B, C].
+    const data = 'F2F1C1F2C2C3E9';
+    expect(list(data, compact, add, { copybook: nested })).toBe('F3F1C1F2C2C3F140E9');
+    expect(list(data, compact, add, { copybook: nested, id: 1 })).toBe('F2F2C140F2C2C3E9');
+    expect(list(data, compact, remove, { copybook: nested, id: 2 })).toBe('F2F1C1F1C3E9');
+    expect(list(data, compact, { kind: 'up', element: 1 }, { copybook: nested })).toBe('F2F2C2C3F1C1E9');
+  });
+
+  it('un record vuoto si rilegge', () => {
+    const { options, fields } = reader(compact, LISTS);
+    expect(toHex(blankRecord(parseCopybook(LISTS), options))).toBe('40F040');
+    expect(fields(blankRecord(parseCopybook(LISTS), options)).map(({ value }) => value)).toEqual(['', '0', '']);
+    expect(blankRecord(parseCopybook(LISTS), reader({}, LISTS).options)).toHaveLength(parseCopybook(LISTS).size);
   });
 });

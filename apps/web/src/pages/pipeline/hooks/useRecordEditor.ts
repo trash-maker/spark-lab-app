@@ -1,7 +1,8 @@
 import type { PipelinePlan } from '@spark-lab/pipeline';
+import type { ListAction } from '@spark-lab/sources';
 import { useMemo, useState } from 'react';
 import { openCobolSource } from '../lib/cobol-source';
-import { describeRecord, dumpBytes, editField, editRecord, listRecords } from '../lib/record-view';
+import { describeRecord, dumpBytes, editField, editRecord, editRecordList, listRecords } from '../lib/record-view';
 import { readerOf, type EbcdicFile, type SourceFile, type SourceFiles } from '../lib/source-files';
 
 /** Oltre questa soglia l'elenco dei record rallenta il browser. */
@@ -23,7 +24,7 @@ export function useRecordEditor(file: SourceFile | undefined, plan: PipelinePlan
 
   const wanted = position.name === ebcdic?.name ? position.index : 0;
   const index = list?.ok ? Math.max(0, Math.min(wanted, list.records.length - 1)) : 0;
-  const fields = useMemo(() => (source?.ok && list?.ok ? describeRecord(source, index) : []), [index, list, source]);
+  const sections = useMemo(() => (source?.ok && list?.ok ? describeRecord(source, index) : []), [index, list, source]);
 
   if (!ebcdic || !list) return null;
   const save = (bytes: Uint8Array) => onChange({ ...ebcdic, bytes });
@@ -35,12 +36,20 @@ export function useRecordEditor(file: SourceFile | undefined, plan: PipelinePlan
     count: list.ok ? list.count : 0,
     records: list.ok ? list.records : [],
     selected: index,
-    fields,
+    sections,
     onSelect: select,
     /** Restituisce il motivo se il valore non entra nel campo. */
     onEditField: (field: number, text: string): string | null => {
       if (!source?.ok) return null;
       const result = editField(source, index, field, text);
+      if (!result.ok) return result.problem;
+      save(result.bytes);
+      return null;
+    },
+    /** Restituisce il motivo se la lista non si può modificare così. */
+    onEditList: (listId: number, action: ListAction): string | null => {
+      if (!source?.ok) return null;
+      const result = editRecordList(source, index, listId, action);
       if (!result.ok) return result.problem;
       save(result.bytes);
       return null;

@@ -9,7 +9,7 @@ import { EXAMPLES, EXAMPLE_SQL } from './example';
 import { asCsv, asTextTable } from './file-source';
 import { mergeIssues } from './issues';
 import { layoutGraph } from './layout';
-import { describeRecord, editField, editRecord, listRecords } from './record-view';
+import { describeRecord, editField, editRecord, editRecordList, listRecords } from './record-view';
 import { checkSources, keepLineEndings, readCsvFile, readerOf, readSourceFile, sourceStatement, type ParquetFile, type SourceFile, type SourceFiles } from './source-files';
 import { addRow, describeColumns, describeRows, editCell, removeRow } from './table-view';
 import { toSparkType } from './spark-types';
@@ -93,20 +93,37 @@ describe('file EBCDIC', () => {
     expect(problems("CREATE VIEW a USING cobol OPTIONS (path 'conti.ebc', copybook 'conti.cpy')", { ...files, 'conti.cpy': copybook })[0]).toContain('due campi A');
   });
 
+  const fieldsOf = (source: ReturnType<typeof open>, index: number) => describeRecord(source, index).flatMap((section) => (section.kind === 'fields' ? section.fields : []));
+
+  it('una lista del record è una tabella, che si allunga e si accorcia', () => {
+    const listOf = (source: ReturnType<typeof open>) => describeRecord(source, 0).flatMap((section) => (section.kind === 'list' ? [section.list] : []))[0]!;
+    const list = listOf(open());
+    expect(list).toMatchObject({ name: 'MOVIMENTI', columns: ['DATA_MOV', 'CAUSALE', 'IMPORTO'], counter: 'NUM_MOVIMENTI', max: 20, canAdd: true, canRemove: true });
+    expect(list.rows.map((row) => row.map((field) => field.value))).toEqual([['20261202', 'CAR', '480.50'], ['20261210', 'BON', '2300.00']]);
+    const added = editRecordList(open(), 0, list.id, { kind: 'add' });
+    if (!added.ok) throw new Error(added.problem);
+    const longer = withBytes(added.bytes);
+    expect(listRecords(longer, 5)).toMatchObject({ count: 5, records: [{ size: 87 }, { size: 71 }, { size: 55 }, { size: 87 }, { size: 39 }] });
+    expect(listOf(longer).rows[2]!.map((field) => field.value)).toEqual(['0', '', '0.00']);
+    expect(fieldsOf(longer, 0).find((f) => f.name === 'NUM_MOVIMENTI')).toMatchObject({ value: '3' });
+    const removed = editRecordList(longer, 0, list.id, { kind: 'remove', element: 2 });
+    expect(removed.ok && removed.bytes).toEqual(open().file.bytes);
+  });
+
   it('si elencano record e campi', () => {
     expect(listRecords(open(), 2)).toMatchObject({ ok: true, count: 5, records: [{ size: 71 }, { size: 71 }] });
-    const fields = describeRecord(open(), 1);
+    const fields = fieldsOf(open(), 1);
     expect(fields.find((f) => f.name === 'SETTORE')).toMatchObject({ path: 'DATI_AZIENDA', value: 'MECC' });
-    expect(fields.find((f) => f.name === 'NUM_MOVIMENTI')?.locked).toContain('numero di elementi');
+    expect(fields.find((f) => f.name === 'NUM_MOVIMENTI')?.locked).toContain('Si aggiorna da solo');
   });
 
   it('si modificano i valori dentro al file', () => {
     const source = open();
-    const field = describeRecord(source, 0).findIndex((f) => f.name === 'SALDO');
+    const field = fieldsOf(source, 0).find((f) => f.name === 'SALDO')!.id;
     const edited = editField(source, 0, field, '-12.34');
     if (!edited.ok) throw new Error(edited.problem);
     expect(edited.bytes).toHaveLength(source.file.bytes.length);
-    expect(describeRecord(withBytes(edited.bytes), 0)[field]).toMatchObject({ value: '-12.34', hex: '00000001234D' });
+    expect(fieldsOf(withBytes(edited.bytes), 0).find((f) => f.id === field)).toMatchObject({ value: '-12.34', hex: '00000001234D' });
     expect(editField(source, 0, field, 'x')).toMatchObject({ ok: false });
   });
 
