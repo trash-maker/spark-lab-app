@@ -214,6 +214,23 @@ export function replaceRecord(bytes: Uint8Array, { records, blocks }: RecordSpli
   return result;
 }
 
+/** Le intestazioni che precedono un record nuovo: quella del record e, nei formati a blocchi, quella di un blocco tutto suo. */
+export function headersFor(length: number, { recordFormat, rdw, bdw }: CobolOptions): Uint8Array {
+  const headers: number[] = [];
+  const hasRecordHeader = recordFormat === 'V' || recordFormat === 'VB';
+  if (recordFormat === 'VB' || (recordFormat === 'FB' && bdw.blockLength === null && bdw.recordsPerBlock === null)) {
+    const block = length + (hasRecordHeader ? HEADER : 0) - bdw.adjustment;
+    const raw = block > 0x7fff ? [0x80 | (block >> 24), (block >> 16) & 0xff, (block >> 8) & 0xff, block & 0xff] : [block >> 8, block & 0xff, 0, 0];
+    headers.push(...(bdw.bigEndian ? raw : raw.reverse()));
+  }
+  if (hasRecordHeader) {
+    const written = length - rdw.adjustment + (rdw.includesHeader ? HEADER : 0);
+    if (written > 0xffff) throw new Error('Il record è troppo lungo per la sua intestazione.');
+    headers.push(...(rdw.bigEndian ? [written >> 8, written & 0xff] : [written & 0xff, written >> 8]), 0, 0);
+  }
+  return Uint8Array.from(headers);
+}
+
 /** Toglie un record dal file; un blocco rimasto vuoto sparisce con la sua intestazione. */
 export function removeRecord(bytes: Uint8Array, { records, blocks }: RecordSplit, index: number, options: CobolOptions): Uint8Array {
   const { head, end, block } = records[index]!;

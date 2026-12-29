@@ -46,20 +46,17 @@
 }
 
 .button:hover:not(:disabled),
-.clear:hover,
-.icon:hover:not(:disabled) {
+.clear:hover {
   background: var(--slate-100);
 }
 
-.button:disabled,
-.icon:disabled {
+.button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
 .button:focus-visible,
-.clear:focus-visible,
-.icon:focus-visible {
+.clear:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
 }
@@ -104,28 +101,6 @@
 
 .actions {
   width: 1%;
-}
-
-.icon {
-  width: 30px;
-  height: 32px;
-  padding: 0;
-  display: inline-grid;
-  place-items: center;
-  vertical-align: top;
-  color: var(--color-muted);
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.icon path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .empty,

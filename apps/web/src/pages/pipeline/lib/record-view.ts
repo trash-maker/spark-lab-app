@@ -1,4 +1,4 @@
-import { duplicateRecord, editList, encodeValue, getCodePage, removeRecord, toHex, type FieldReading, type ListAction, type ListReading } from '@spark-lab/sources';
+import { appendRecord, duplicateRecord, editList, encodeValue, getCodePage, removeRecord, toHex, type FieldReading, type ListAction, type ListReading } from '@spark-lab/sources';
 import type { CobolSource } from './cobol-source';
 
 /** Un record nell'elenco: i primi valori bastano per riconoscerlo. */
@@ -161,6 +161,9 @@ function describeList({ field, path, elements, counter }: ListReading, id: numbe
     canRemove: dependingOn !== null && elements.length > min,
   };
 }
+
+/** I byte del file con un record vuoto in più, in fondo, oppure il motivo per cui non si può. */
+export const addRecord = (source: CobolSource) => appendRecord(source.file.bytes, source);
 
 /** I byte del file con la lista modificata, oppure il motivo per cui non si può. */
 export function editRecordList(source: CobolSource, index: number, list: number, action: ListAction) {

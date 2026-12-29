@@ -1,7 +1,7 @@
 import { findField, type Copybook, type ElementaryField, type Field } from './copybook';
 import type { CobolOptions } from './options';
 import type { CobolReader, FieldReading, ListReading } from './read';
-import { replaceRecord } from './records';
+import { headersFor, replaceRecord } from './records';
 import { encodeValue, type EncodeResult } from './values';
 
 /** Cosa fare con gli elementi di una lista (OCCURS). */
@@ -32,6 +32,31 @@ function encode(field: ElementaryField, text: string, options: CobolOptions): Ui
 /** I byte di un record senza dati: numeri a zero, testi vuoti e liste con il minimo di elementi. */
 export function blankRecord({ roots }: Copybook, options: CobolOptions): Uint8Array {
   return join(blankFields(roots, options, minimums(roots)));
+}
+
+/** Aggiunge in fondo al file un record senza dati. */
+export function appendRecord(bytes: Uint8Array, { copybook, options, reader }: { copybook: Copybook; options: CobolOptions; reader: CobolReader }): EncodeResult {
+  try {
+    const before = reader.split(bytes).records;
+    let data = blankRecord(copybook, options);
+    const hasHeader = options.recordFormat === 'V' || options.recordFormat === 'VB';
+    const isCompact = options.variableOccurs === 'shift_record' && copybook.hasCounters && options.recordFormat === 'F';
+    if (!hasHeader && options.recordLengthField === null && !isCompact) {
+      const length = options.recordLength ?? copybook.size;
+      data = join([data.slice(0, length), spaces(length - data.length)]);
+    }
+    const lengthField = options.recordLengthField === null ? null : findField(copybook, options.recordLengthField);
+    if (lengthField) data.set(encode(lengthField, String(data.length - options.rdw.adjustment), options), lengthField.offset);
+    const result = join([bytes, headersFor(data.length, options), data]);
+    const after = reader.split(result).records;
+    // Se l'ultimo record era incompleto, quello nuovo ne completerebbe i byte.
+    const last = after[after.length - 1];
+    if (after.length !== before.length + 1 || !last || last.end - last.start !== data.length) throw new ListError('Non si può aggiungere un record: l’ultimo del file è incompleto.');
+    return { ok: true, bytes: result };
+  } catch (error) {
+    if (error instanceof Error) return { ok: false, problem: error.message };
+    throw error;
+  }
 }
 
 const nameKey = (name: string) => name.toUpperCase();

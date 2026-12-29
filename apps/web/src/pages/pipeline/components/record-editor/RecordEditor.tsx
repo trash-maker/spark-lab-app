@@ -9,6 +9,8 @@ export interface RecordEditorProps {
   /** Perché il file non si riesce a leggere: in questo caso si mostrano i suoi byte. */
   problem: string | null;
   dump: HexLine[];
+  /** Perché l'ultimo record non si è potuto aggiungere. */
+  refusal: string | null;
   count: number;
   records: RecordSummary[];
   selected: number;
@@ -19,6 +21,7 @@ export interface RecordEditorProps {
   onEditField: (field: number, text: string) => string | null;
   /** Restituisce il motivo se la lista non si può modificare così. */
   onEditList: (list: number, action: ListAction) => string | null;
+  onAdd: () => void;
   onRemove: () => void;
   onDuplicate: () => void;
 }
@@ -31,17 +34,31 @@ export function RecordEditor(props: RecordEditorProps) {
         <h2 className={styles.title}>{name}</h2>
         {!problem && <span>{count === 1 ? '1 record' : `${count.toLocaleString('it-IT')} record`}</span>}
         {count > records.length && <span>Si modificano i primi {records.length}; la pipeline li legge tutti.</span>}
-        {records.length > 0 && (
+        {!problem && (
           <div className={styles.actions}>
-            <button type="button" className={styles.button} onClick={props.onDuplicate}>
-              Duplica record
-            </button>
-            <button type="button" className={styles.button} onClick={props.onRemove}>
-              Elimina record
-            </button>
+            {count <= records.length && (
+              <button type="button" className={styles.button} onClick={props.onAdd}>
+                Aggiungi record
+              </button>
+            )}
+            {records.length > 0 && (
+              <>
+                <button type="button" className={styles.button} onClick={props.onDuplicate}>
+                  Duplica record
+                </button>
+                <button type="button" className={styles.button} onClick={props.onRemove}>
+                  Elimina record
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
+      {props.refusal && (
+        <p className={styles.problem} role="alert">
+          {props.refusal}
+        </p>
+      )}
       {problem ? (
         <div className={styles.scroll}>
           <p className={styles.problem} role="alert">
