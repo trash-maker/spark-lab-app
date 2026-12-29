@@ -1,7 +1,10 @@
+import type { ReactNode } from 'react';
 import styles from './SourceGrid.module.css';
 
 export interface SourceGridProps {
   name: string;
+  /** Il passaggio tra dati e struttura, accanto al titolo. */
+  toggle?: ReactNode;
   /** Righe grezze del file, intestazione compresa. */
   rows: string[][];
   onChange: (rows: string[][]) => void;
@@ -10,7 +13,7 @@ export interface SourceGridProps {
 /** Oltre questa soglia una tabella di campi modificabili rallenta il browser. */
 const MAX_EDITABLE_ROWS = 300;
 
-export function SourceGrid({ name, rows, onChange }: SourceGridProps) {
+export function SourceGrid({ name, toggle, rows, onChange }: SourceGridProps) {
   const width = Math.max(1, ...rows.slice(0, MAX_EDITABLE_ROWS).map((row) => row.length));
   const columns = Array.from({ length: width }, (_, i) => i);
 
@@ -28,6 +31,7 @@ export function SourceGrid({ name, rows, onChange }: SourceGridProps) {
     <section className={styles.section} aria-label={`Contenuto di ${name}`}>
       <div className={styles.head}>
         <h2 className={styles.title}>{name}</h2>
+        {toggle}
         {rows.length > MAX_EDITABLE_ROWS && <span>Si modificano le prime {MAX_EDITABLE_ROWS} righe; la pipeline le legge tutte.</span>}
         <button type="button" className={styles.add} onClick={() => onChange([...rows, columns.map(() => '')])}>
           Aggiungi riga

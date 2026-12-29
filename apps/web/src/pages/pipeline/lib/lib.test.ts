@@ -238,9 +238,9 @@ describe('Parquet', () => {
     expect([...plan.issues, ...checkSources(plan, EXAMPLES.parquet.files)]).toEqual([]);
   });
 
-  it('i valori annidati si vedono', () => {
-    expect(describeRows(file, 2)[1]!.at(-1)).toEqual({ text: '[negozio, omaggio]', isNull: false });
-    expect(describeColumns(file).at(-1)).toEqual({ name: 'etichette', type: 'array<string>', editable: false });
+  it('i valori annidati si vedono in JSON', () => {
+    expect(describeRows(file, 2)[1]!.at(-1)).toEqual({ text: '["negozio", "omaggio"]', isNull: false });
+    expect(describeColumns(file).at(-1)).toEqual({ name: 'etichette', type: 'array<string>', nested: true });
   });
 });
 

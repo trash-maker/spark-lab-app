@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { TableCell, TableColumn } from '../../lib/table-view';
 import styles from './TableEditor.module.css';
 
 export interface TableEditorProps {
   name: string;
+  /** Il passaggio tra dati e struttura, accanto al titolo. */
+  toggle?: ReactNode;
   columns: TableColumn[];
   /** Le righe da mostrare: possono essere meno di quelle del file. */
   rows: TableCell[][];
@@ -17,12 +19,13 @@ export interface TableEditorProps {
 /** Oltre questa lunghezza il testo scorre dentro la cella. */
 const MAX_CELL_CHARACTERS = 48;
 
-export function TableEditor({ name, columns, rows, rowCount, onEditCell, onAddRow, onRemoveRow }: TableEditorProps) {
+export function TableEditor({ name, toggle, columns, rows, rowCount, onEditCell, onAddRow, onRemoveRow }: TableEditorProps) {
   return (
     <section className={styles.section} aria-label={`Contenuto di ${name}`}>
       <div className={styles.head}>
         <h2 className={styles.title}>{name}</h2>
-        <span>Scrivi null per un valore assente.</span>
+        {toggle}
+        <span>Scrivi null per un valore assente{columns.some((column) => column.nested) && ', e in JSON array, map e struct'}.</span>
         {rowCount > rows.length && <span>Si modificano le prime {rows.length} righe; la pipeline le legge tutte.</span>}
         {rowCount <= rows.length && (
           <button type="button" className={styles.add} onClick={onAddRow}>
@@ -49,14 +52,8 @@ export function TableEditor({ name, columns, rows, rowCount, onEditCell, onAddRo
                 <th scope="row">{i + 1}</th>
                 {row.map((cell, k) => (
                   <td key={k}>
-                    {columns[k]!.editable ? (
-                      // La chiave cambia col valore: il testo in modifica riparte da quello salvato.
-                      <Cell key={`${cell.isNull}:${cell.text}`} label={`Riga ${i + 1}, ${columns[k]!.name}`} cell={cell} onEdit={(text) => onEditCell(i, k, text)} />
-                    ) : (
-                      <span className={`${styles.nested} ${cell.isNull ? styles.null : ''}`} title="I valori annidati non si modificano qui">
-                        {cell.isNull ? 'null' : cell.text}
-                      </span>
-                    )}
+                    {/* La chiave cambia col valore: il testo in modifica riparte da quello salvato. */}
+                    <Cell key={`${cell.isNull}:${cell.text}`} label={`Riga ${i + 1}, ${columns[k]!.name}`} cell={cell} onEdit={(text) => onEditCell(i, k, text)} />
                   </td>
                 ))}
                 <td>

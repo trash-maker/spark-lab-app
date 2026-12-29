@@ -1,0 +1,35 @@
+.title {
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.effects {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.effects strong {
+  color: var(--color-text);
+}
+
+.warning {
+  padding: 10px 12px;
+  color: var(--color-text);
+  background: var(--orange-50);
+  border: 1px solid var(--orange-300);
+  border-radius: 8px;
+}
+
+.warning h4 {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--orange-800);
+}
+
+.hint {
+  margin-top: 14px;
+  color: var(--color-muted);
+}

@@ -1,11 +1,11 @@
-import { parseValue, typeName, type ColumnType, type Value } from '@spark-lab/sources';
+import { nestedText, parseNested, parseValue, typeName, type ColumnType, type Value } from '@spark-lab/sources';
 import type { ParquetFile } from './source-files';
 
 export interface TableColumn {
   name: string;
   type: string;
-  /** I valori annidati si vedono ma non si modificano. */
-  editable: boolean;
+  /** Array, map e struct: i valori si scrivono in JSON. */
+  nested: boolean;
 }
 
 export interface TableCell {
@@ -13,33 +13,20 @@ export interface TableCell {
   isNull: boolean;
 }
 
+const isNested = ({ kind }: ColumnType) => kind === 'array' || kind === 'map' || kind === 'struct';
+
 export const describeColumns = ({ columns }: ParquetFile): TableColumn[] =>
-  columns.map(({ name, type }) => ({ name, type: typeName(type), editable: !['array', 'map', 'struct'].includes(type.kind) }));
+  columns.map(({ name, type }) => ({ name, type: typeName(type), nested: isNested(type) }));
 
 export const describeRows = ({ columns, rows }: ParquetFile, limit: number): TableCell[][] =>
-  rows.slice(0, limit).map((row) => row.map((value, i) => ({ text: value === null ? '' : displayText(value, columns[i]!.type), isNull: value === null })));
-
-function displayText(value: Value, type: ColumnType): string {
-  if (value === null) return 'null';
-  if (!Array.isArray(value)) return value;
-  switch (type.kind) {
-    case 'array':
-      return `[${value.map((item) => displayText(item, type.element)).join(', ')}]`;
-    case 'map':
-      return `{${value.map((entry) => `${displayText(entry![0] as Value, type.key)} -> ${displayText(entry![1] as Value, type.value)}`).join(', ')}}`;
-    case 'struct':
-      return `{${value.map((item, i) => `${type.fields[i]!.name}: ${displayText(item, type.fields[i]!.type)}`).join(', ')}}`;
-    default:
-      return '';
-  }
-}
+  rows.slice(0, limit).map((row) => row.map((value, i) => ({ text: value === null ? '' : isNested(columns[i]!.type) ? nestedText(value, columns[i]!.type) : String(value), isNull: value === null })));
 
 /** Il file con la cella riscritta, oppure il motivo per cui il valore non va bene. */
 export function editCell(file: ParquetFile, row: number, column: number, text: string): { ok: true; file: ParquetFile } | { ok: false; problem: string } {
   const { type } = file.columns[column]!;
   // Una cella vuota è null, tranne nelle stringhe: lì "null" si scrive per esteso.
   const isNull = text === 'null' || (type.kind !== 'string' && text.trim() === '');
-  const parsed = isNull ? null : parseValue(type, text);
+  const parsed = isNull ? null : isNested(type) ? parseNested(type, text) : parseValue(type, text);
   if (parsed && !parsed.ok) return parsed;
   const value = parsed ? parsed.value : null;
   return { ok: true, file: withRows(file, file.rows.map((cells, i) => (i === row ? cells.map((cell, k) => (k === column ? value : cell)) : cells))) };

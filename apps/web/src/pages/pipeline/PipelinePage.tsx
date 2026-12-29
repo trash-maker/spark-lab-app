@@ -12,7 +12,9 @@ import { RecordEditor } from './components/record-editor';
 import { ResultPanel } from './components/result-panel';
 import { SourceGrid } from './components/source-grid';
 import { SourceList } from './components/source-list';
+import { Segmented } from './components/segmented';
 import { SqlEditor } from './components/sql-editor';
+import { StructureEditor } from './components/structure-editor';
 import { TabBar } from './components/tab-bar';
 import { TableEditor } from './components/table-editor';
 import { TextEditor } from './components/text-editor';
@@ -20,6 +22,7 @@ import { useNewSource } from './hooks/useNewSource';
 import { usePipeline } from './hooks/usePipeline';
 import type { SaveState } from './hooks/useWorkspace';
 import { useRecordEditor } from './hooks/useRecordEditor';
+import { useStructureEditor } from './hooks/useStructureEditor';
 import { describeLayout } from './lib/copybook-view';
 import { EXAMPLES, type ExampleId } from './lib/example';
 import { formatBytes, formatDuration, formatRows } from './lib/format';
@@ -64,6 +67,7 @@ export function PipelinePage() {
   const opened = openFile !== null ? files[openFile] : undefined;
   const file = creation ? undefined : opened;
   const recordEditor = useRecordEditor(file, plan, files, pipeline.updateFile);
+  const structure = useStructureEditor(file, plan, pipeline.sql, pipeline.updateFile);
   const copybookLayout = useMemo(() => (file?.kind === 'copybook' ? describeLayout(file.text) : null), [file]);
   const parquetView = useMemo(() => (file?.kind === 'parquet' ? { columns: describeColumns(file), rows: describeRows(file, MAX_EDITABLE_ROWS) } : null), [file]);
   // Senza una scelta si segue l'esecuzione: l'ultimo nodo raggiunto, o la fine della pipeline.
@@ -93,6 +97,22 @@ export function PipelinePage() {
     setIsCreating(false);
     setOpenFile(name);
   };
+  const handleView = (view: 'data' | 'structure') => {
+    if (view === 'structure') {
+      if (!structure?.editor) structure?.open();
+    } else if (!structure?.editor?.change.hasChanges || window.confirm('Lasciare le modifiche alla struttura senza applicarle?')) structure?.close();
+  };
+  const viewToggle = structure && (
+    <Segmented
+      label="Vista del file"
+      options={[
+        { value: 'data', label: 'Dati' },
+        { value: 'structure', label: 'Struttura' },
+      ]}
+      value={structure.editor ? 'structure' : 'data'}
+      onChange={handleView}
+    />
+  );
   const handleRun = () => {
     showFile(null);
     setSelected(null);
@@ -237,15 +257,17 @@ export function PipelinePage() {
             </ul>
           )}
 
-          {file?.kind === 'csv' && <SourceGrid name={file.name} rows={file.rows} onChange={(rows) => pipeline.updateFile({ ...file, rows, text: undefined })} />}
+          {structure?.editor && <StructureEditor key={file?.name} {...structure.editor} toggle={viewToggle} />}
+          {file?.kind === 'csv' && !structure?.editor && <SourceGrid name={file.name} toggle={viewToggle} rows={file.rows} onChange={(rows) => pipeline.updateFile({ ...file, rows, text: undefined })} />}
           {file?.kind === 'copybook' && copybookLayout && (
             <CopybookEditor name={file.name} text={file.text} layout={copybookLayout} onChange={(text) => pipeline.updateFile({ ...file, text: keepLineEndings(file.text, text) })} />
           )}
           {file?.kind === 'text' && <TextEditor name={file.name} text={file.text} onChange={(text) => pipeline.updateFile({ ...file, text: keepLineEndings(file.text, text) })} />}
-          {file?.kind === 'parquet' && parquetView && (
+          {file?.kind === 'parquet' && parquetView && !structure?.editor && (
             <TableEditor
               key={file.name}
               name={file.name}
+              toggle={viewToggle}
               {...parquetView}
               rowCount={file.rows.length}
               onEditCell={(row, column, text) => {

@@ -73,6 +73,12 @@ CREATE TEMP VIEW conti USING cobol OPTIONS (
 - **EBCDIC**: i campi si scelgono in una tabella e l'app scrive il copybook, liste e contatori compresi; oppure si incolla un copybook, necessario per `REDEFINES` e liste dentro liste. Record fissi o variabili (`F`, `V`).
 - **Testo**: un file vuoto.
 
+## Struttura di CSV e Parquet
+
+In un CSV o Parquet aperto, **Struttura** aggiunge, toglie, rinomina e riordina le colonne; nei Parquet cambia anche il tipo.
+Prima di applicare si vede cosa succede ai valori: quelli che non entrano nel nuovo tipo diventano `null` e sono contati, e se lo script usa il nome di una colonna tolta o rinominata l'app avvisa. Lo script non cambia da solo.
+Di un file EBCDIC la struttura è il copybook, che si modifica come testo.
+
 ## File Parquet e di testo
 
 ```sql
@@ -82,7 +88,7 @@ CREATE TEMP VIEW righe USING text OPTIONS (path 'app.log');
 
 - **Parquet**: le colonne prendono il tipo che darebbe Spark; decimali, microsecondi, array, struct e map restano esatti.
   Compressioni: snappy, gzip, zstd, lz4 o nessuna. I tipi che Spark non legge (per esempio i timestamp in nanosecondi) danno errore all'apertura.
-- Le celle si modificano rispettando il tipo della colonna; i valori annidati sono in sola lettura. Un file modificato si riscrive
+- Le celle si modificano rispettando il tipo della colonna; array, map e struct si scrivono in JSON. Un file modificato si riscrive
   (snappy) quando lo si scarica; uno non modificato resta identico.
 - Si carica un file alla volta: le cartelle partizionate non sono supportate.
 - La codifica `BYTE_STREAM_SPLIT` si legge sempre, mentre Spark 3.5.3 dà errore.
