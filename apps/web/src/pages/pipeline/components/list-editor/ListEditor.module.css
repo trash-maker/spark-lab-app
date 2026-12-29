@@ -1,0 +1,155 @@
+.list {
+  min-width: 0;
+  margin: 12px;
+  font-size: 0.8125rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 50px;
+  padding: 7px 10px 7px 14px;
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border-radius: 10px 10px 0 0;
+}
+
+.title {
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.button,
+.clear {
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-elevated);
+  border: 1px solid var(--slate-300);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.button {
+  height: 36px;
+  margin-left: auto;
+  padding: 0 14px;
+}
+
+.clear {
+  height: 32px;
+  margin-left: 4px;
+  padding: 0 10px;
+}
+
+.button:hover:not(:disabled),
+.clear:hover,
+.icon:hover:not(:disabled) {
+  background: var(--slate-100);
+}
+
+.button:disabled,
+.icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.button:focus-visible,
+.clear:focus-visible,
+.icon:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table th,
+.table td {
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+  border-top: 1px solid var(--color-border);
+}
+
+.table thead th {
+  padding: 8px 14px;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.table tbody th {
+  width: 40px;
+  padding: 0 4px 0 12px;
+  line-height: 40px;
+  text-align: right;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.table tbody tr:focus-within {
+  background: var(--teal-50);
+}
+
+.actions {
+  width: 1%;
+}
+
+.icon {
+  width: 30px;
+  height: 32px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: top;
+  color: var(--color-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.icon path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.empty,
+.detail,
+.problem {
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.empty,
+.detail {
+  color: var(--color-muted);
+}
+
+.detail {
+  font-size: 0.75rem;
+}
+
+.detail code {
+  font-family: ui-monospace, 'Cascadia Code', Menlo, monospace;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.problem {
+  color: var(--color-error);
+}

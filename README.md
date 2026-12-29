@@ -60,7 +60,8 @@ CREATE TEMP VIEW conti USING cobol OPTIONS (
 
 - **Record**: fissi (`F`, `FB`), variabili (`V`, `VB`) o con la lunghezza in un campo (`record_length_field`). Caricando un file, l'app propone il formato che torna con le intestazioni: va controllato, come la code page (`cp1140`).
 - **Campi**: testo, numeri zonati, `COMP`, `COMP-3`, `COMP-1`, `COMP-2`; `REDEFINES` anche per segmento, `OCCURS` anche con `DEPENDING ON`.
-- **Modifica**: ogni valore si riscrive nei byte del suo campo; i record si duplicano e si eliminano. I contatori che spostano i campi successivi e le lunghezze dei record sono in sola lettura.
+- **Modifica**: ogni valore si riscrive nei byte del suo campo; i record si duplicano e si eliminano.
+- **Liste**: gli `OCCURS` sono tabelle. Con `DEPENDING ON` gli elementi si aggiungono, si tolgono, si duplicano e si spostano; il contatore, la lunghezza del record e quella del blocco si aggiornano da soli e restano in sola lettura. Con un numero fisso di elementi si possono solo svuotare o spostare. Se la modifica toccherebbe altri campi, per esempio con un contatore usato da due liste, l'app rinuncia e dice quale.
 - Un'opzione di Cobrix non gestita è segnalata, non ignorata.
 
 ## File Parquet e di testo

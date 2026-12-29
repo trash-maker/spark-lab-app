@@ -189,9 +189,29 @@ function growBlock(bytes: Uint8Array, at: number, delta: number, bigEndian: bool
   const extended = raw[0]! >= 0x80;
   const value = extended ? (raw[0]! & 0x7f) * 2 ** 24 + raw[1]! * 65536 + raw[2]! * 256 + raw[3]! : raw[0]! * 256 + raw[1]!;
   const next = value + delta;
-  if (!extended && next > 0x7fff) throw new Error('Il blocco è pieno: non entra un altro record.');
+  if (!extended && next > 0x7fff) throw new Error('Il blocco è pieno: non c’è spazio per altri dati.');
   const written = extended ? [0x80 | (next >> 24), (next >> 16) & 0xff, (next >> 8) & 0xff, next & 0xff] : [next >> 8, next & 0xff, 0, 0];
   order.forEach((position, i) => (bytes[at + position] = written[i]!));
+}
+
+/** Riscrive i dati di un record, anche con un'altra lunghezza, e aggiorna le intestazioni di record e di blocco. */
+export function replaceRecord(bytes: Uint8Array, { records, blocks }: RecordSplit, index: number, data: Uint8Array, options: CobolOptions): Uint8Array {
+  const { head, start, end, block } = records[index]!;
+  const result = new Uint8Array(bytes.length + data.length - (end - start));
+  result.set(bytes.subarray(0, start));
+  result.set(data, start);
+  result.set(bytes.subarray(end), start + data.length);
+  if (data.length === end - start) return result;
+  if (start > head) {
+    const { bigEndian, includesHeader, adjustment } = options.rdw;
+    const length = data.length - adjustment + (includesHeader ? HEADER : 0);
+    if (length > 0xffff) throw new Error('Il record diventa troppo lungo per la sua intestazione.');
+    const from = head + (result[head] === 0 && result[head + 1] === 0 ? 2 : 0);
+    result[from] = bigEndian ? length >> 8 : length & 0xff;
+    result[from + 1] = bigEndian ? length & 0xff : length >> 8;
+  }
+  if (block !== null) growBlock(result, blocks[block]!, data.length - (end - start), options.bdw.bigEndian);
+  return result;
 }
 
 /** Toglie un record dal file; un blocco rimasto vuoto sparisce con la sua intestazione. */

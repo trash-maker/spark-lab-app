@@ -12,6 +12,19 @@ export interface FieldReading {
   /** Posizione nei dati del record. */
   start: number;
   value: string | null;
+  /** La lista (OCCURS) più interna che lo contiene: posizione tra le liste del record e numero dell'elemento, da 0. */
+  list: { id: number; element: number } | null;
+}
+
+/** Un OCCURS trovato in un record, con gli elementi presenti. */
+export interface ListReading {
+  field: Field;
+  path: string[];
+  start: number;
+  elements: { start: number; end: number }[];
+  /** Quanti campi elementari vengono prima della lista. */
+  after: number;
+  counter: { field: ElementaryField; start: number } | null;
 }
 
 export interface CobolReader {
@@ -24,6 +37,8 @@ export interface CobolReader {
   rows: (bytes: Uint8Array, ansi?: boolean) => Value[][];
   /** I campi di un record, uno per uno, per mostrarli e modificarli. */
   fields: (record: Uint8Array) => FieldReading[];
+  /** I campi di un record insieme alle sue liste, nell'ordine in cui compaiono. */
+  inspect: (record: Uint8Array) => { fields: FieldReading[]; lists: ListReading[] };
 }
 
 const RECORD_ID_COLUMNS: Column[] = [
@@ -104,9 +119,11 @@ export function createCobolReader(copybook: Copybook, options: CobolOptions): Co
 
   const segmentOf = (record: Uint8Array): string => (segmentField ? (readField(segmentField, segmentField.offset, record) ?? '').trim() : '');
 
-  /** Legge un record, chiamando `onField` per ogni campo elementare incontrato. */
-  const readRecord = (record: Uint8Array, ansi: boolean, onField?: (reading: FieldReading) => void): Value[] => {
+  /** Legge un record; se c'è `found`, ci raccoglie i campi elementari e le liste che incontra. */
+  const readRecord = (record: Uint8Array, ansi: boolean, found?: { fields: FieldReading[]; lists: ListReading[] }): Value[] => {
     const counters = new Map<string, number>();
+    const counterReadings = new Map<string, ListReading['counter']>();
+    let list: FieldReading['list'] = null;
     const segment = options.copybook.segments.size > 0 ? options.copybook.segments.get(segmentOf(record)) : undefined;
     const compact = options.variableOccurs !== 'max_size';
 
@@ -123,12 +140,15 @@ export function createCobolReader(copybook: Copybook, options: CobolOptions): Co
 
     const readElement = (field: Field, from: number, path: string[], suffix = ''): { length: number; value: Value } => {
       if (field.kind === 'group') {
-        const { length, values } = readFields(field.children, from, onField ? [...path, field.name + suffix] : path);
+        const { length, values } = readFields(field.children, from, found ? [...path, field.name + suffix] : path);
         return { length, value: values };
       }
       const value = readField(field, from, record, ansi);
-      onField?.({ field, path: suffix ? [...path, field.name + suffix] : path, start: from, value });
-      if (field.isCounter) countOccurs(field.name, value, counters);
+      found?.fields.push({ field, path: suffix ? [...path, field.name + suffix] : path, start: from, value, list });
+      if (field.isCounter) {
+        countOccurs(field.name, value, counters);
+        counterReadings.set(field.name, { field, start: from });
+      }
       return { length: field.size, value };
     };
 
@@ -142,17 +162,30 @@ export function createCobolReader(copybook: Copybook, options: CobolOptions): Co
       const count = occursCount(field, counters);
       const value: Value[] = [];
       let at = from;
+      const outer = list;
+      const id = found?.lists.length ?? 0;
+      const elements: ListReading['elements'] = [];
+      found?.lists.push({ field, path, start: from, elements, after: found.fields.length, counter: counterReadings.get(field.occurs!.dependingOn ?? '') ?? null });
       for (let i = 0; i < count; i += 1) {
+        list = { id, element: i };
         const element = readElement(field, at, path, `(${i + 1})`);
+        elements.push({ start: at, end: at + element.length });
         at += element.length;
         value.push(element.value);
       }
+      list = outer;
       return { length: compact ? at - from : field.totalSize, value };
     };
 
     const values = readFields(roots, 0, []).values;
     // I record di livello 01 stanno uno dopo l'altro: senza la radice le loro colonne si affiancano.
     return keepRoot || flat ? values : values.flatMap((value) => (Array.isArray(value) ? value : []));
+  };
+
+  const inspect: CobolReader['inspect'] = (record) => {
+    const found = { fields: [], lists: [] };
+    readRecord(record, false, found);
+    return found;
   };
 
   return {
@@ -168,10 +201,7 @@ export function createCobolReader(copybook: Copybook, options: CobolOptions): Co
       });
       return rows;
     },
-    fields: (record) => {
-      const readings: FieldReading[] = [];
-      readRecord(record, false, (reading) => readings.push(reading));
-      return readings;
-    },
+    fields: (record) => inspect(record).fields,
+    inspect,
   };
 }
