@@ -4,6 +4,16 @@ Tutte le modifiche rilevanti di questo progetto sono documentate in questo file.
 
 Il formato segue [Conventional Commits](https://www.conventionalcommits.org/it/v1.0.0/) e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.3.0](https://github.com/trash-maker/spark-lab-app/compare/v0.2.0...v0.3.0) (2026-12-29)
+
+### Funzionalità
+
+* **web:** gestisce le alternative (REDEFINES) nei file EBCDIC ([5c6d63b](https://github.com/trash-maker/spark-lab-app/commit/5c6d63b02657529f2e8e0b5cb5f6c44ec0a32c44))
+
+### Correzioni
+
+* **sources:** rifiuta i segmenti in più blocchi di ridefinizioni ([db8166b](https://github.com/trash-maker/spark-lab-app/commit/db8166b3ecfe526bf1bd37c7e7e5270d5b86046e))
+
 ## [0.2.0](https://github.com/trash-maker/spark-lab-app/compare/v0.1.1...v0.2.0) (2026-12-29)
 
 ### Funzionalità
