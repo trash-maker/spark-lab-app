@@ -1,0 +1,119 @@
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 16px;
+  margin-bottom: 18px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  color: var(--color-muted);
+}
+
+.field :global(.input) {
+  height: 36px;
+}
+
+.text.text {
+  width: 180px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: var(--color-text);
+}
+
+.check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.advice {
+  align-self: flex-end;
+  line-height: 36px;
+  color: var(--color-muted);
+}
+
+.title {
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.hint {
+  margin-top: 14px;
+  color: var(--color-muted);
+}
+
+.fields + .hint {
+  margin: -6px 0 18px;
+}
+
+.code {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 12px;
+  overflow-x: auto;
+}
+
+.sql {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code,
+.schema.schema,
+.copybook.copybook {
+  font-family: ui-monospace, 'Cascadia Code', Menlo, monospace;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--color-text);
+  background: var(--color-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.schema.schema {
+  flex-shrink: 0;
+  height: 150px;
+  resize: vertical;
+}
+
+.copybook.copybook {
+  height: 320px;
+  resize: vertical;
+}
+
+.list {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.counter {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.problem {
+  color: var(--color-error);
+}

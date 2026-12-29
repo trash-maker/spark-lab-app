@@ -130,23 +130,31 @@ export function checkSources(plan: PipelinePlan, files: SourceFiles): SyntaxIssu
 
 const sqlText = (value: string) => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 
+/** Il nome della vista che legge un file, diverso da quelli già usati nello script (in minuscolo). */
+export function viewNameFor(fileName: string, taken: ReadonlySet<string> = new Set()): string {
+  const name = fileName.replace(/\.[^.]*$/, '').replace(/\W+/g, '_') || 'sorgente';
+  const view = /^\d/.test(name) ? `_${name}` : name;
+  let free = view;
+  for (let i = 2; taken.has(free.toLowerCase()); i += 1) free = `${view}_${i}`;
+  return free;
+}
+
+/** Istruzione che legge un file con queste opzioni. */
+export function readStatement(view: string, format: string, options: Record<string, string>): string {
+  const written = Object.entries(options).map(([key, value]) => `${key} ${value === '\t' ? "'\\t'" : sqlText(value)}`);
+  const list = written.length === 1 ? `(${written[0]})` : format === 'cobol' ? `(\n${written.map((option) => `  ${option}`).join(',\n')})` : `(\n  ${written.join(', ')})`;
+  return `CREATE OR REPLACE TEMP VIEW ${view}\nUSING ${format} OPTIONS ${list};\n`;
+}
+
 /** Istruzione di lettura da aggiungere allo script quando si carica un file; null se il file non si legge da solo. */
 export function sourceStatement(file: SourceFile, files: SourceFiles = {}): string | null {
   if (file.kind === 'copybook') return null;
+  const view = viewNameFor(file.name);
+  if (file.kind === 'csv') return readStatement(view, 'csv', { path: file.name, header: 'true', sep: file.delimiter, inferSchema: 'true' });
+  if (file.kind === 'text' || file.kind === 'parquet') return readStatement(view, file.kind, { path: file.name });
   const base = file.name.replace(/\.[^.]*$/, '');
-  const name = base.replace(/\W+/g, '_') || 'sorgente';
-  const view = /^\d/.test(name) ? `_${name}` : name;
-  const start = `CREATE OR REPLACE TEMP VIEW ${view}\nUSING `;
-  if (file.kind === 'csv') {
-    const separator = file.delimiter === '\t' ? "'\\t'" : sqlText(file.delimiter);
-    return `${start}csv OPTIONS (\n  path ${sqlText(file.name)}, header 'true', sep ${separator}, inferSchema 'true');\n`;
-  }
-  if (file.kind === 'text' || file.kind === 'parquet') return `${start}${file.kind} OPTIONS (path ${sqlText(file.name)});\n`;
   const copybook = copybookFor(base, files);
-  const options = { path: file.name, copybook: copybook?.name ?? `${base}.cpy`, ebcdic_code_page: 'cp1140', ...guessRecordFormat(file.bytes, layoutOf(copybook)) };
-  return `${start}cobol OPTIONS (\n${Object.entries(options)
-    .map(([key, value]) => `  ${key} ${sqlText(value)}`)
-    .join(',\n')});\n`;
+  return readStatement(view, 'cobol', { path: file.name, copybook: copybook?.name ?? `${base}.cpy`, ebcdic_code_page: 'cp1140', ...guessRecordFormat(file.bytes, layoutOf(copybook)) });
 }
 
 /** Il copybook con lo stesso nome del file, o l'unico caricato. */

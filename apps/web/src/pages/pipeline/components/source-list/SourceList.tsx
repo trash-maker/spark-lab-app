@@ -1,22 +1,36 @@
-import { useRef, type ChangeEvent } from 'react';
+import { useId, useRef, useState, type ChangeEvent } from 'react';
 import styles from './SourceList.module.css';
 
 export type SourceKind = 'csv' | 'copybook' | 'ebcdic' | 'text' | 'parquet';
 
 const GLYPHS: Record<SourceKind, string> = { csv: 'CSV', copybook: 'CPY', ebcdic: 'EBC', text: 'TXT', parquet: 'PQT' };
 
+export type NewKind = Exclude<SourceKind, 'copybook'>;
+
+const NEW_KINDS: { kind: NewKind; label: string; detail: string }[] = [
+  { kind: 'csv', label: 'CSV', detail: 'Colonne di testo, con o senza intestazione' },
+  { kind: 'parquet', label: 'Parquet', detail: 'Colonne con il loro tipo' },
+  { kind: 'ebcdic', label: 'EBCDIC', detail: 'File host a record, con il suo copybook' },
+  { kind: 'text', label: 'Testo', detail: 'Un file vuoto da scrivere' },
+];
+
 export interface SourceListProps {
   sources: { name: string; detail: string; kind: SourceKind }[];
   selected: string | null;
   onSelect: (name: string) => void;
   onAddFiles: (files: File[]) => void;
+  /** Apre la creazione di un file nel formato scelto. */
+  onNew: (kind: NewKind) => void;
   onRemove: (name: string) => void;
   saveNote: string;
   onClear: () => void;
 }
 
-export function SourceList({ sources, selected, onSelect, onAddFiles, onRemove, saveNote, onClear }: SourceListProps) {
+export function SourceList({ sources, selected, onSelect, onAddFiles, onNew, onRemove, saveNote, onClear }: SourceListProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const [menuPosition, setMenuPosition] = useState({ left: 0, top: 0 });
 
   const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
     const files = [...(event.target.files ?? [])];
@@ -37,9 +51,7 @@ export function SourceList({ sources, selected, onSelect, onAddFiles, onRemove, 
               className={`${styles.item} ${source.name === selected ? styles.selected : ''}`}
               onClick={() => onSelect(source.name)}
             >
-              <span className={`${styles.glyph} ${styles[source.kind === 'text' ? 'textFile' : source.kind]}`} aria-hidden="true">
-                {GLYPHS[source.kind]}
-              </span>
+              <Glyph kind={source.kind} />
               <span className={styles.text}>
                 <span className={styles.name}>{source.name}</span>
                 <span className={styles.detail}>{source.detail}</span>
@@ -53,9 +65,41 @@ export function SourceList({ sources, selected, onSelect, onAddFiles, onRemove, 
           </li>
         ))}
       </ul>
-      <button type="button" className={styles.add} onClick={() => inputRef.current?.click()}>
-        Carica file
-      </button>
+      <div className={styles.addRow}>
+        <button
+          type="button"
+          className={styles.add}
+          popoverTarget={menuId}
+          onClick={(event) => {
+            const { left, bottom } = event.currentTarget.getBoundingClientRect();
+            setMenuPosition({ left, top: bottom + 6 });
+          }}
+        >
+          Nuova
+        </button>
+        <button type="button" className={styles.add} onClick={() => inputRef.current?.click()}>
+          Carica file
+        </button>
+      </div>
+      <div ref={menuRef} id={menuId} popover="auto" className={styles.menu} style={menuPosition} role="group" aria-label="Nuova sorgente">
+        {NEW_KINDS.map(({ kind, label, detail }) => (
+          <button
+            key={kind}
+            type="button"
+            className={styles.choice}
+            onClick={() => {
+              menuRef.current?.hidePopover();
+              onNew(kind);
+            }}
+          >
+            <Glyph kind={kind} />
+            <span className={styles.text}>
+              <span className={styles.name}>{label}</span>
+              <span className={styles.detail}>{detail}</span>
+            </span>
+          </button>
+        ))}
+      </div>
       <input ref={inputRef} type="file" multiple className="srOnly" tabIndex={-1} aria-hidden="true" onChange={handleFile} />
       <p className={styles.hint}>CSV, Parquet, testo, oppure un file EBCDIC con il suo copybook (.cpy).</p>
       <div className={styles.note}>
@@ -68,5 +112,13 @@ export function SourceList({ sources, selected, onSelect, onAddFiles, onRemove, 
         </button>
       </div>
     </aside>
+  );
+}
+
+function Glyph({ kind }: { kind: SourceKind }) {
+  return (
+    <span className={`${styles.glyph} ${styles[kind === 'text' ? 'textFile' : kind]}`} aria-hidden="true">
+      {GLYPHS[kind]}
+    </span>
   );
 }

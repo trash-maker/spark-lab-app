@@ -1,0 +1,82 @@
+.scroll {
+  margin-bottom: 14px;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.table th,
+.table td {
+  padding: 5px 6px;
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+  color: var(--color-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.table th:first-child {
+  width: 34px;
+  text-align: right;
+}
+
+.name.name {
+  min-width: 140px;
+  max-width: 390px;
+}
+
+.kind.kind {
+  width: auto;
+  min-width: 120px;
+}
+
+.nested.nested {
+  min-width: 200px;
+}
+
+.details {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.new {
+  padding: 1px 7px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--teal-800);
+  background: var(--teal-100);
+  border-radius: 5px;
+}
+
+.actions {
+  width: 1%;
+}
+
+.removed td {
+  height: 45px;
+}
+
+.button {
+  height: 34px;
+  padding: 0 14px;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-elevated);
+  border: 1px solid var(--slate-300);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--slate-100);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}

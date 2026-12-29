@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blankRecord, createCobolReader, duplicateRecord, editList, encodeValue, guessRecordFormat, looksLikeCopybook, parseCopybook, readCobolOptions, removeRecord, toHex, type ListAction } from '.';
+import { appendRecord, blankRecord, buildCopybook, checkLayout, createCobolReader, duplicateRecord, editList, encodeValue, guessRecordFormat, looksLikeCopybook, parseCopybook, readCobolOptions, removeRecord, toHex, type LayoutField, type ListAction } from '.';
 
 const COPYBOOK = `
        01  REC.
@@ -217,5 +217,89 @@ describe('liste', () => {
     expect(toHex(blankRecord(parseCopybook(LISTS), options))).toBe('40F040');
     expect(fields(blankRecord(parseCopybook(LISTS), options)).map(({ value }) => value)).toEqual(['', '0', '']);
     expect(blankRecord(parseCopybook(LISTS), reader({}, LISTS).options)).toHaveLength(parseCopybook(LISTS).size);
+  });
+});
+
+describe('record nuovi', () => {
+  const COPYBOOK = `
+       01  R.
+           05  A      PIC X(3).
+           05  B      PIC 9(2).
+`;
+  const append = (hex: string, options: Record<string, string>, copybook = COPYBOOK) => {
+    const parsed = readCobolOptions(options);
+    if (!parsed.ok) throw new Error(parsed.problem);
+    const layout = parseCopybook(copybook, parsed.options.copybook);
+    const result = appendRecord(bytes(hex), { copybook: layout, options: parsed.options, reader: createCobolReader(layout, parsed.options) });
+    return result.ok ? toHex(result.bytes) : result.problem;
+  };
+  const blank = '404040F0F0';
+
+  it('scrive il record con le intestazioni del formato', () => {
+    expect(append('', {})).toBe(blank);
+    expect(append(blank, {})).toBe(blank + blank);
+    expect(append('', { record_length: '7' })).toBe(`${blank}4040`);
+    expect(append('', { record_format: 'V', is_rdw_big_endian: 'true', is_rdw_part_of_record_length: 'true' })).toBe(`00090000${blank}`);
+    expect(append('', { record_format: 'V' })).toBe(`05000000${blank}`);
+    expect(append('', { record_format: 'VB', is_rdw_big_endian: 'true', is_bdw_big_endian: 'true' })).toBe(`00090000${'00050000'}${blank}`);
+    expect(append('', { record_format: 'VB' })).toBe(`00000900${'05000000'}${blank}`);
+    expect(append('', { record_format: 'FB', is_bdw_big_endian: 'true' })).toBe(`00050000${blank}`);
+  });
+
+  it('rifiuta se l’ultimo record è incompleto', () => {
+    expect(append('00090000C1', { record_format: 'V', is_rdw_big_endian: 'true' })).toContain('incompleto');
+  });
+});
+
+describe('copybook dalla tabella', () => {
+  const field = (values: Partial<LayoutField>): LayoutField => ({ id: 0, name: '', kind: 'number', length: 1, decimals: 0, signed: false, min: 0, max: 20, counter: null, fields: [], ...values });
+  const layout = [
+    field({ name: 'codice', length: 6 }),
+    field({ name: 'nominativo', kind: 'text', length: 20 }),
+    field({ name: 'saldo', kind: 'packed', length: 11, decimals: 2, signed: true }),
+    field({
+      name: 'movimenti', kind: 'list', counter: 'num movimenti',
+      fields: [field({ name: 'data_mov', length: 8 }), field({ name: 'causale', kind: 'text', length: 3 }), field({ name: 'importo', kind: 'packed', length: 9, decimals: 2, signed: true })],
+    }),
+  ];
+
+  it('scrive un copybook che si rilegge con le stesse dimensioni', () => {
+    expect(checkLayout(layout)).toBeNull();
+    const text = buildCopybook('conti2', layout);
+    expect(text).toBe(`       01  CONTI2.
+           05  CODICE         PIC 9(6).
+           05  NOMINATIVO     PIC X(20).
+           05  SALDO          PIC S9(9)V99 COMP-3.
+           05  NUM-MOVIMENTI  PIC 9(2).
+           05  MOVIMENTI      OCCURS 0 TO 20 TIMES
+                              DEPENDING ON NUM-MOVIMENTI.
+               10  DATA-MOV  PIC 9(8).
+               10  CAUSALE   PIC X(3).
+               10  IMPORTO   PIC S9(7)V99 COMP-3.
+`);
+    expect(parseCopybook(text).size).toBe(354);
+  });
+
+  it('non supera la colonna 72 nemmeno con i nomi più lunghi', () => {
+    const long = (letter: string) => letter.repeat(30);
+    const wide = [
+      field({ name: long('A'), kind: 'list', max: 99999, counter: long('B'), fields: [field({ name: long('C'), kind: 'packed', length: 18, decimals: 7, signed: true })] }),
+      field({ name: long('D'), kind: 'binary', length: 4, decimals: 4, signed: true }),
+    ];
+    expect(checkLayout(wide)).toBeNull();
+    const text = buildCopybook('2024 vendite è', wide);
+    expect(Math.max(...text.split('\n').map((line) => line.length))).toBeLessThanOrEqual(72);
+    expect(parseCopybook(text).size).toBe(5 + 99999 * 10 + 2);
+  });
+
+  it('spiega cosa manca', () => {
+    expect(checkLayout([])).toContain('almeno un campo');
+    expect(checkLayout([field({})])).toBe('Manca il nome: campo 1.');
+    expect(checkLayout([field({ name: 'città' })])).toContain('non è un nome COBOL');
+    expect(checkLayout([field({ name: 'a' }), field({ name: 'A' })])).toContain('due campi A');
+    expect(checkLayout([field({ name: 'a', length: 19 })])).toContain('18 cifre');
+    expect(checkLayout([field({ name: 'a', length: 2, decimals: 3 })])).toContain('decimali');
+    expect(checkLayout([field({ name: 'a', kind: 'list' })])).toContain('alla lista A');
+    expect(checkLayout([field({ name: 'a', kind: 'list', counter: 'n', fields: [field({ name: 'n' })] })])).toContain('contatore N');
   });
 });

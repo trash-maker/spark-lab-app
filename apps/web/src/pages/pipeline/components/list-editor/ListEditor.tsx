@@ -1,6 +1,7 @@
 import type { ListAction } from '@spark-lab/sources';
 import { useEffect, useRef, useState } from 'react';
 import type { RecordField, RecordList } from '../../lib/record-view';
+import { IconButton } from '../icon-button';
 import { ValueInput } from '../value-input';
 import styles from './ListEditor.module.css';
 
@@ -11,13 +12,6 @@ export interface ListEditorProps {
   /** Restituisce il motivo se la lista non si può modificare così. */
   onEditList: (action: ListAction) => string | null;
 }
-
-const ICONS = {
-  up: 'M12 19V5M6 11l6-6 6 6',
-  down: 'M12 5v14M6 13l6 6 6-6',
-  duplicate: 'M9 9h11v11H9zM5 15H4V4h11v1',
-  remove: 'M5 5l14 14M19 5L5 19',
-};
 
 export function ListEditor({ list, onEditField, onEditList }: ListEditorProps) {
   const { rows, columns, max, counter } = list;
@@ -94,16 +88,16 @@ export function ListEditor({ list, onEditField, onEditList }: ListEditorProps) {
                     </td>
                   ))}
                   <td className={styles.actions}>
-                    <Action icon="up" label={`Sposta in alto l’elemento ${i + 1}`} disabled={i === 0} onClick={() => change({ kind: 'up', element: i })} />
-                    <Action icon="down" label={`Sposta in basso l’elemento ${i + 1}`} disabled={i === rows.length - 1} onClick={() => change({ kind: 'down', element: i })} />
+                    <IconButton icon="up" label={`Sposta in alto l’elemento ${i + 1}`} disabled={i === 0} onClick={() => change({ kind: 'up', element: i })} />
+                    <IconButton icon="down" label={`Sposta in basso l’elemento ${i + 1}`} disabled={i === rows.length - 1} onClick={() => change({ kind: 'down', element: i })} />
                     {counter === null ? (
                       <button type="button" className={styles.clear} aria-label={`Svuota l’elemento ${i + 1}`} onClick={() => change({ kind: 'clear', element: i })}>
                         Svuota
                       </button>
                     ) : (
                       <>
-                        <Action icon="duplicate" label={`Duplica l’elemento ${i + 1}`} disabled={!list.canAdd} onClick={() => change({ kind: 'duplicate', element: i }, i + 1)} />
-                        <Action icon="remove" label={`Elimina l’elemento ${i + 1}`} disabled={!list.canRemove} onClick={() => change({ kind: 'remove', element: i })} />
+                        <IconButton icon="duplicate" label={`Duplica l’elemento ${i + 1}`} disabled={!list.canAdd} onClick={() => change({ kind: 'duplicate', element: i }, i + 1)} />
+                        <IconButton icon="remove" label={`Elimina l’elemento ${i + 1}`} disabled={!list.canRemove} onClick={() => change({ kind: 'remove', element: i })} />
                       </>
                     )}
                   </td>
@@ -119,15 +113,5 @@ export function ListEditor({ list, onEditField, onEditList }: ListEditorProps) {
         </p>
       )}
     </section>
-  );
-}
-
-function Action({ icon, label, disabled, onClick }: { icon: keyof typeof ICONS; label: string; disabled: boolean; onClick: () => void }) {
-  return (
-    <button type="button" className={styles.icon} aria-label={label} title={label} disabled={disabled} onClick={onClick}>
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-        <path d={ICONS[icon]} />
-      </svg>
-    </button>
   );
 }

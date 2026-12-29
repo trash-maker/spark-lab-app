@@ -1,0 +1,42 @@
+.group {
+  display: inline-flex;
+  border: 1px solid var(--slate-300);
+  border-radius: 8px;
+}
+
+.option {
+  height: 34px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--color-text);
+  background: var(--color-elevated);
+  border: 0;
+  border-left: 1px solid var(--slate-300);
+  cursor: pointer;
+}
+
+.option:first-child {
+  border-left: 0;
+  border-radius: 7px 0 0 7px;
+}
+
+.option:last-child {
+  border-radius: 0 7px 7px 0;
+}
+
+.option:hover {
+  background: var(--slate-100);
+}
+
+.option[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--color-primary-text);
+  background: var(--indigo-100);
+}
+
+.option:focus-visible {
+  position: relative;
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}

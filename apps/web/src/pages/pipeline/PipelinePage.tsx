@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { EXAMPLE_PARAM } from '@/routes';
 import { useTheme } from '@/theme';
 import { CopybookEditor } from './components/copybook-editor';
+import { NewSource } from './components/new-source';
 import { PipelineGraph } from './components/pipeline-graph';
 import { PipelineToolbar, type PipelineToolbarProps } from './components/pipeline-toolbar';
 import { RecordEditor } from './components/record-editor';
@@ -15,6 +16,7 @@ import { SqlEditor } from './components/sql-editor';
 import { TabBar } from './components/tab-bar';
 import { TableEditor } from './components/table-editor';
 import { TextEditor } from './components/text-editor';
+import { useNewSource } from './hooks/useNewSource';
 import { usePipeline } from './hooks/usePipeline';
 import type { SaveState } from './hooks/useWorkspace';
 import { useRecordEditor } from './hooks/useRecordEditor';
@@ -28,6 +30,7 @@ import { addRow, describeColumns, describeRows, editCell, removeRow } from './li
 import styles from './PipelinePage.module.css';
 
 const PIPELINE_TAB = 'pipeline.sql';
+const NEW_TAB = 'nuova';
 
 const SAVE_NOTES: Record<SaveState, string> = { idle: '', saving: 'Salvo…', saved: 'Modifiche salvate.', failed: 'Modifiche non salvate.' };
 
@@ -47,10 +50,19 @@ export function PipelinePage() {
   const pipeline = usePipeline();
   const { plan, run, issues, activity, files } = pipeline;
   const [openFile, setOpenFile] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
 
   const layout = useMemo(() => layoutGraph(plan.nodes), [plan]);
-  const file = openFile !== null ? files[openFile] : undefined;
+  const newSource = useNewSource(files, plan, (created, statement) => {
+    pipeline.addSources(created, statement);
+    setIsCreating(false);
+    setOpenFile(created[0]!.name);
+  });
+  // La creazione resta aperta in una sua scheda anche mentre si guarda altro.
+  const creation = isCreating ? newSource.editor : null;
+  const opened = openFile !== null ? files[openFile] : undefined;
+  const file = creation ? undefined : opened;
   const recordEditor = useRecordEditor(file, plan, files, pipeline.updateFile);
   const copybookLayout = useMemo(() => (file?.kind === 'copybook' ? describeLayout(file.text) : null), [file]);
   const parquetView = useMemo(() => (file?.kind === 'parquet' ? { columns: describeColumns(file), rows: describeRows(file, MAX_EDITABLE_ROWS) } : null), [file]);
@@ -76,19 +88,24 @@ export function PipelinePage() {
     return { text: summary === 'partial' ? `${finished} di ${plan.nodes.length}` : 'Da eseguire', tone: 'neutral' };
   })();
 
+  /** Mostra un file, o lo script se è null. */
+  const showFile = (name: string | null) => {
+    setIsCreating(false);
+    setOpenFile(name);
+  };
   const handleRun = () => {
-    setOpenFile(null);
+    showFile(null);
     setSelected(null);
     pipeline.runAll();
   };
   const handleStep = () => {
-    setOpenFile(null);
+    showFile(null);
     setSelected(null);
     pipeline.runNext();
   };
   const handleExample = (id: string) => {
     if (pipeline.hasOwnWork && !window.confirm('L’esempio sostituisce lo script e le sorgenti attuali. Continuare?')) return;
-    setOpenFile(null);
+    showFile(null);
     setSelected(null);
     pipeline.loadExample(id as ExampleId);
   };
@@ -110,7 +127,7 @@ export function PipelinePage() {
     const project = await pipeline.readProjectFile(chosen);
     if (!project) return;
     if (pipeline.hasOwnWork && !window.confirm(`Aprire ${chosen.name}? Sostituisce lo script e le sorgenti attuali.`)) return;
-    setOpenFile(null);
+    showFile(null);
     setSelected(null);
     pipeline.openProject(project);
   };
@@ -126,7 +143,7 @@ export function PipelinePage() {
   };
   const handleClear = () => {
     if (!window.confirm('Cancellare script e file salvati in questo browser? Si riparte dall’esempio.')) return;
-    setOpenFile(null);
+    showFile(null);
     setSelected(null);
     pipeline.clearAll();
   };
@@ -152,8 +169,12 @@ export function PipelinePage() {
       <div className={styles.workspace}>
         <SourceList
           sources={Object.values(files).map((f) => ({ name: f.name, detail: describeFile(f), kind: f.kind }))}
-          selected={openFile}
-          onSelect={setOpenFile}
+          selected={creation ? null : openFile}
+          onSelect={showFile}
+          onNew={(kind) => {
+            newSource.open(kind);
+            setIsCreating(true);
+          }}
           onAddFiles={handleAddFiles}
           onRemove={handleRemove}
           saveNote={SAVE_NOTES[pipeline.saveState]}
@@ -162,13 +183,22 @@ export function PipelinePage() {
         <main className={styles.main}>
           <TabBar
             label="Viste"
-            tabs={[{ id: PIPELINE_TAB, label: PIPELINE_TAB }, ...(file ? [{ id: `file:${file.name}`, label: file.name }] : [])]}
-            active={file ? `file:${file.name}` : PIPELINE_TAB}
-            onSelect={(id) => id === PIPELINE_TAB && setOpenFile(null)}
+            tabs={[
+              { id: PIPELINE_TAB, label: PIPELINE_TAB },
+              ...(opened ? [{ id: `file:${opened.name}`, label: opened.name }] : []),
+              ...(newSource.editor ? [{ id: NEW_TAB, label: 'Nuova sorgente' }] : []),
+            ]}
+            active={creation ? NEW_TAB : file ? `file:${file.name}` : PIPELINE_TAB}
+            onSelect={(id) => {
+              setIsCreating(id === NEW_TAB);
+              if (id === PIPELINE_TAB) setOpenFile(null);
+            }}
           >
-            <button type="button" className={styles.download} onClick={() => void handleDownload()}>
-              Scarica {file?.name ?? PIPELINE_TAB}
-            </button>
+            {!creation && (
+              <button type="button" className={styles.download} onClick={() => void handleDownload()}>
+                Scarica {file?.name ?? PIPELINE_TAB}
+              </button>
+            )}
             <label className={styles.ansi}>
               <input type="checkbox" checked={pipeline.ansi} onChange={(event) => pipeline.setAnsi(event.target.checked)} />
               Modalità ANSI
@@ -229,7 +259,8 @@ export function PipelinePage() {
             />
           )}
           {recordEditor && <RecordEditor {...recordEditor} />}
-          {!file && (
+          {creation && <NewSource {...creation} />}
+          {!file && !creation && (
             <div className={styles.pipeline}>
               <div className={styles.split}>
                 <SqlEditor value={pipeline.sql} issues={issues} onChange={pipeline.setSql} />

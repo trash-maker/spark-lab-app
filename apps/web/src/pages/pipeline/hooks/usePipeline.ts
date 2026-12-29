@@ -182,6 +182,16 @@ export function usePipeline() {
     setVersion: useCallback((next: SparkVersion) => change((c) => ({ ...c, version: next, ansi: ANSI_BY_DEFAULT[next] })), [change]),
     setAnsi: useCallback((next: boolean) => change((c) => ({ ...c, ansi: next })), [change]),
     updateFile: useCallback((file: SourceFile) => change((c) => ({ ...c, files: { ...c.files, [file.name]: file } })), [change]),
+    /** Aggiunge file già pronti e, se c'è, l'istruzione che li legge. */
+    addSources: useCallback(
+      (added: SourceFile[], statement: string | null) =>
+        change((c) => ({
+          ...c,
+          files: { ...c.files, ...Object.fromEntries(added.map((file) => [file.name, file])) },
+          sql: statement === null ? c.sql : `${statement}\n${c.sql}`,
+        })),
+      [change],
+    ),
     removeFile: useCallback(
       (name: string) => change((c) => ({ ...c, files: Object.fromEntries(Object.entries(c.files).filter(([key]) => key !== name)) })),
       [change],
