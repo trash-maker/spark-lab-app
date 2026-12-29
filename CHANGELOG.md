@@ -4,6 +4,18 @@ Tutte le modifiche rilevanti di questo progetto sono documentate in questo file.
 
 Il formato segue [Conventional Commits](https://www.conventionalcommits.org/it/v1.0.0/) e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
+## [0.2.0](https://github.com/trash-maker/spark-lab-app/compare/v0.1.1...v0.2.0) (2026-12-29)
+
+### Funzionalità
+
+* **web:** crea nuove sorgenti CSV, Parquet, EBCDIC e testo ([705c1d3](https://github.com/trash-maker/spark-lab-app/commit/705c1d3321516b735239c50d691066f5027c217e))
+* **web:** modifica la struttura di CSV e Parquet ([2015402](https://github.com/trash-maker/spark-lab-app/commit/2015402995316467175300a9720abdfcc3311911))
+* **web:** modifica le liste nei record EBCDIC ([9d7cd9c](https://github.com/trash-maker/spark-lab-app/commit/9d7cd9c5dce579d887f57bb2b54da655d985f166))
+
+### Documentazione
+
+* **web:** aggiorna le immagini dell'editor nella home ([0633da2](https://github.com/trash-maker/spark-lab-app/commit/0633da2ab727ff6a6e319ae7966621d1cfce565e))
+
 ## [0.1.1](https://github.com/trash-maker/spark-lab-app/compare/v0.1.0...v0.1.1) (2026-12-25)
 
 ### Funzionalità
