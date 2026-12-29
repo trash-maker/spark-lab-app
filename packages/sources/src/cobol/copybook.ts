@@ -522,18 +522,25 @@ function nameFillers(roots: Field[], { dropGroupFillers, dropValueFillers }: Cop
   return fields;
 }
 
+/** Segna i gruppi da leggere solo nel loro segmento. Come in Cobrix devono stare tutti nello stesso blocco di ridefinizioni. */
 function markSegments(roots: Field[], flat: boolean, segments: ReadonlyMap<string, string>) {
   const names = [...new Set([...segments.values()].map(columnName))];
   const found = new Set<string>();
+  let block: 'before' | 'inside' | 'after' = 'before';
   const visit = (fields: Field[]) => {
     for (const field of fields) {
-      if (field.kind !== 'group') continue;
       const candidate = names.length === 1 || field.isRedefined || field.redefines !== null;
-      if (candidate && names.includes(field.name)) {
+      if (field.kind === 'group' && candidate && names.includes(field.name)) {
         if (found.has(field.name)) throw new CopybookError(`il segmento ${field.name} compare due volte`, field.line);
+        if (block === 'after' || (block === 'inside' && field.redefines === null))
+          throw new CopybookError(`il segmento ${field.name} non è nello stesso blocco di ridefinizioni degli altri: Cobrix ne accetta uno solo`, field.line);
         field.segment = true;
         found.add(field.name);
-      } else if (found.size === 0) visit(field.children);
+        block = 'inside';
+        continue;
+      }
+      if (block === 'inside' && !(field.kind === 'group' && field.redefines !== null)) block = 'after';
+      if (field.kind === 'group' && block === 'before') visit(field.children);
     }
   };
   if (flat) visit(roots);

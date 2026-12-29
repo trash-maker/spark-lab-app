@@ -119,6 +119,16 @@ SEGMENTI_DATA = [
     t("C0002") + t("LUCA", 10) + t("19751231"),
 ]
 
+# Due blocchi di ridefinizioni: Cobrix accetta segmenti in uno solo.
+DUE_BLOCCHI = SEGMENTI + """           05  FINE              PIC X(1).
+           05  NOTA-A.
+               10  TESTO-A       PIC X(2).
+           05  NOTA-B            REDEFINES NOTA-A.
+               10  TESTO-B       PIC X(1).
+"""
+BLOCCHI_VICINI = DUE_BLOCCHI.replace("           05  FINE              PIC X(1).\n", "")
+SEGMENTI_NUMERICI = SEGMENTI.replace("PIC X(1)", "PIC 9(2)")
+
 CASES = [
     # Tutti i formati numerici, su valori giusti e su byte a caso.
     ("display", fields("PIC 9(4)", "PIC S9(4)", "PIC 9(3)V99", "PIC S9(3)V99", "PIC 9(12)", "PIC S9(20)", "PIC X(5)"), {}, noise(55 * 300, 1)),
@@ -204,6 +214,8 @@ CASES = [
     # Segmenti.
     ("segmenti", SEGMENTI, {"segment_field": "TIPO", "redefine-segment-id-map:0": "DATI-CLIENTE => C", "redefine-segment-id-map:1": "DATI-CONTATTO => T,U"}, b"".join(SEGMENTI_DATA) ),
     ("segmenti in record variabili", SEGMENTI, {"record_format": "V", "segment_field": "TIPO", "redefine_segment_id_map:0": "DATI-CLIENTE => C", "redefine_segment_id_map:1": "DATI-CONTATTO => T"}, b"".join(rdw(x, "little") for x in SEGMENTI_DATA)),
+    ("segmenti con campo numerico", SEGMENTI_NUMERICI, {"segment_field": "TIPO", "redefine-segment-id-map:0": "DATI-CLIENTE => 1", "redefine-segment-id-map:1": "DATI-CONTATTO => 2,30"}, b"".join(t(kind) + x[1:] for kind, x in zip(["01", "02", "30", " 1"], SEGMENTI_DATA))),
+    ("segmenti solo nel secondo blocco", DUE_BLOCCHI, {"segment_field": "TIPO", "redefine-segment-id-map:0": "NOTA-A => C", "redefine-segment-id-map:1": "NOTA-B => T"}, b"".join(x + t("FXY") for x in SEGMENTI_DATA)),
     ("filtro segmenti", SEGMENTI, {"segment_field": "TIPO", "segment_filter": "C,Z"}, b"".join(SEGMENTI_DATA)),
     ("numero di record", SEGMENTI, {"record_format": "V", "segment_field": "TIPO", "segment_filter": "C", "generate_record_id": "true"}, b"".join(rdw(x, "little") for x in SEGMENTI_DATA)),
     ("numero di record fissi", fields("PIC X(4)"), {"generate_record_id": "true"}, t("ABCDEFGHIJ")),
@@ -223,6 +235,8 @@ CASES = [
     ("errore: V sbagliato", CONTI, {"record_format": "V"}, b"\0\0\0\0" + CONTI_FIXED),
     ("errore: file non multiplo", fields("PIC X(4)"), {}, t("ABCDEF")),
     ("errore: solo filler", "       01  R.\n           05  FILLER PIC X.\n", {}, t("AB")),
+    ("errore: segmenti in due blocchi", DUE_BLOCCHI, {"segment_field": "TIPO", "redefine-segment-id-map:0": "DATI-CLIENTE => C", "redefine-segment-id-map:1": "NOTA-A => T"}, b"".join(x + t("FXY") for x in SEGMENTI_DATA)),
+    ("errore: segmenti in due blocchi vicini", BLOCCHI_VICINI, {"segment_field": "TIPO", "redefine-segment-id-map:0": "DATI-CLIENTE => C", "redefine-segment-id-map:1": "NOTA-A => T"}, b"".join(x + t("XY") for x in SEGMENTI_DATA)),
     ("errore: segmento inesistente", SEGMENTI, {"segment_field": "TIPO", "redefine-segment-id-map:0": "ALTRO => C"}, b"".join(SEGMENTI_DATA)),
 ]
 
