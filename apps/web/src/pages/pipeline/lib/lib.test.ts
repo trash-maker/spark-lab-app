@@ -9,7 +9,8 @@ import { EXAMPLES, EXAMPLE_SQL } from './example';
 import { asCsv, asTextTable } from './file-source';
 import { mergeIssues } from './issues';
 import { layoutGraph } from './layout';
-import { describeRecord, editField, editRecord, editRecordList, listRecords } from './record-view';
+import { addOptions } from '@spark-lab/spark-dialect';
+import { chooseVersion, clearVersion, decideOptions, describeRecord, editField, editRecord, editRecordList, listRecords, type RecordField, type RecordSection } from './record-view';
 import { checkSources, keepLineEndings, readCsvFile, readerOf, readSourceFile, sourceStatement, type ParquetFile, type SourceFile, type SourceFiles } from './source-files';
 import { addRow, describeColumns, describeRows, editCell, removeRow } from './table-view';
 import { toSparkType } from './spark-types';
@@ -93,7 +94,66 @@ describe('file EBCDIC', () => {
     expect(problems("CREATE VIEW a USING cobol OPTIONS (path 'conti.ebc', copybook 'conti.cpy')", { ...files, 'conti.cpy': copybook })[0]).toContain('due campi A');
   });
 
-  const fieldsOf = (source: ReturnType<typeof open>, index: number) => describeRecord(source, index).flatMap((section) => (section.kind === 'fields' ? section.fields : []));
+  const allFields = (sections: RecordSection[]): RecordField[] => sections.flatMap((section) => (section.kind === 'fields' ? section.fields : section.kind === 'choice' ? allFields(section.choice.sections) : []));
+  const fieldsOf = (source: ReturnType<typeof open>, index: number) => allFields(describeRecord(source, index));
+  const choiceOf = (source: ReturnType<typeof open>, index = 0) => describeRecord(source, index).flatMap((section) => (section.kind === 'choice' ? [section.choice] : []))[0]!;
+  const reopen = (source: ReturnType<typeof open>, bytes: Uint8Array) => ({ ...source, file: { ...source.file, bytes } });
+
+  it('le alternative stanno al loro posto nel record, con la versione che vale', () => {
+    expect(describeRecord(open(), 0).map(({ kind }) => kind)).toEqual(['fields', 'choice', 'fields', 'list']);
+    expect(choiceOf(open())).toMatchObject({ position: [24, 31], active: 'DATI_PERSONA', decider: { name: 'TIPO', value: 'P' }, candidates: [], versions: [{ ids: ['P'] }, { ids: ['A'] }] });
+  });
+
+  it('cambiando versione si segnalano i dati di quella di prima', () => {
+    const source = open();
+    const type = fieldsOf(source, 0).find((field) => field.name === 'TIPO')!.id;
+    const edited = editField(source, 0, type, 'A');
+    if (!edited.ok) throw new Error(edited.problem);
+    expect(edited.switched).toEqual({ choice: 0, from: 'DATI_PERSONA', to: 'DATI_AZIENDA', hex: 'F1F9F8F4F0F3F1F2' });
+    const cleared = clearVersion(reopen(source, edited.bytes), 0, 0, 'DATI_AZIENDA');
+    if (!cleared.ok) throw new Error(cleared.problem);
+    const next = reopen(source, cleared.bytes);
+    expect(fieldsOf(next, 0).filter((field) => field.path === 'DATI_AZIENDA').map((field) => field.value)).toEqual(['0', '']);
+    // Senza dati da perdere la nuova versione parte da zero, senza chiedere.
+    const back = editField(next, 0, type, 'P');
+    expect(back).toMatchObject({ ok: true, switched: null });
+    if (back.ok) expect(fieldsOf(reopen(source, back.bytes), 0).find((field) => field.name === 'NATO_IL')?.value).toBe('0');
+  });
+
+  it('un valore non previsto lascia scegliere la versione', () => {
+    const source = open();
+    const edited = editField(source, 0, 1, 'X');
+    if (!edited.ok) throw new Error(edited.problem);
+    const wrong = reopen(source, edited.bytes);
+    expect(edited.switched).toBeNull();
+    expect(choiceOf(wrong)).toMatchObject({ active: null, decider: { value: 'X' }, sections: [], hex: 'F1F9F8F4F0F3F1F2' });
+    expect(chooseVersion(wrong, 0, 0, 'DATI_PERSONA')).toMatchObject({ ok: true, switched: { from: null, to: 'DATI_PERSONA' } });
+  });
+
+  it('senza un campo che decide si leggono tutte le versioni, e le opzioni si possono aggiungere', () => {
+    const plain = sql.replace(/,\s*segment_field[\s\S]*?=> A'/, '');
+    const statement = readerOf(buildPlan(plain, '3.5.3'), 'conti.ebc')!;
+    const source = openCobolSource(statement.options, files);
+    if (!source.ok) throw new Error(source.problem);
+    const choice = choiceOf(source);
+    expect(choice).toMatchObject({ decider: null, active: null });
+    expect(choice.candidates).toContain('TIPO');
+    expect(allFields(choice.sections).map((field) => field.name)).toEqual(['NATO_IL', 'DIPENDENTI', 'SETTORE']);
+    const versions = [{ name: 'DATI_PERSONA', values: 'P' }, { name: 'DATI_AZIENDA', values: 'A' }];
+    const result = decideOptions(source, versions, 'TIPO');
+    if (!result.ok) throw new Error(result.problem);
+    const plan = buildPlan(addOptions(plain, statement, result.options), '3.5.3');
+    expect([...plan.issues, ...checkSources(plan, files)]).toEqual([]);
+    const decided = openCobolSource(readerOf(plan, 'conti.ebc')!.options, files);
+    if (!decided.ok) throw new Error(decided.problem);
+    expect(choiceOf(decided)).toMatchObject({ active: 'DATI_PERSONA' });
+    expect(decideOptions(source, [versions[0]!, { name: 'DATI_AZIENDA', values: '' }], 'TIPO')).toMatchObject({ ok: false });
+    // Con segment_field già scritto si aggiungono solo i valori.
+    const filtered = openCobolSource({ ...statement.options, segment_field: 'TIPO' }, files);
+    if (!filtered.ok) throw new Error(filtered.problem);
+    expect(choiceOf(filtered).candidates).toEqual(['TIPO']);
+    expect(decideOptions(filtered, versions, 'TIPO')).toEqual({ ok: true, options: { 'redefine-segment-id-map:0': 'DATI_PERSONA => P', 'redefine-segment-id-map:1': 'DATI_AZIENDA => A' } });
+  });
 
   it('una lista del record è una tabella, che si allunga e si accorcia', () => {
     const listOf = (source: ReturnType<typeof open>) => describeRecord(source, 0).flatMap((section) => (section.kind === 'list' ? [section.list] : []))[0]!;

@@ -1,6 +1,6 @@
 import type { PipelinePlan } from '@spark-lab/pipeline';
 import {
-  appendRecord, blankRecord, buildCopybook, checkLayout, createCobolReader, duplicateColumn, formatCsv, parseCopybook, readCobolOptions,
+  appendRecord, blankRecord, buildCopybook, checkLayout, cobolName, createCobolReader, decidingFields, duplicateColumn, formatCsv, parseCopybook, readCobolOptions, segmentOptions,
   type LayoutField,
 } from '@spark-lab/sources';
 import { newRow, readRows, type ColumnRow } from './column-rows';
@@ -132,14 +132,27 @@ function ebcdicFiles(draft: NewSourceDraft, name: string): Contents {
   if (text === null) return failed(problem!);
   if (text.trim() === '') return failed('Incolla il copybook del file.');
   try {
-    const copybook = parseCopybook(text);
+    let copybook = parseCopybook(text);
     const recordFormat = draft.recordFormat ?? (copybook.hasCounters ? 'V' : 'F');
     if (recordFormat === 'V') {
       Object.assign(options, { record_format: 'V', is_rdw_big_endian: 'true', is_rdw_part_of_record_length: 'true' });
       if (copybook.hasCounters) options.variable_size_occurs = 'true';
     }
-    const parsed = readCobolOptions(options);
+    let parsed = readCobolOptions(options);
     if (!parsed.ok) return failed(`${parsed.problem}.`);
+    const choice = copybookText === null ? layout.find((field) => field.kind === 'choice' && field.decider !== null) : undefined;
+    if (choice) {
+      const name = cobolName(layout.find((field) => field.id === choice.decider)?.name ?? '').replaceAll('-', '_');
+      if (name === '') return failed('Scegli il campo che decide tra le alternative.');
+      const decider = decidingFields(copybook, parsed.options).find((other) => other.name === name);
+      if (!decider) return failed(`${cobolName(name)} non può decidere tra le alternative: serve un intero o un testo con un nome unico, prima delle liste variabili.`);
+      const segments = segmentOptions(cobolName(name), decider.field, choice.fields.map((version) => ({ name: cobolName(version.name), values: version.when })), parsed.options);
+      if (!segments.ok) return failed(segments.problem);
+      Object.assign(options, segments.options);
+      parsed = readCobolOptions(options);
+      if (!parsed.ok) return failed(`${parsed.problem}.`);
+      copybook = parseCopybook(text, parsed.options.copybook);
+    }
     const reader = createCobolReader(copybook, parsed.options);
     const duplicate = duplicateColumn(reader.columns);
     if (duplicate) return failed(`Il copybook ha due campi ${duplicate} nello stesso gruppo: dai nomi diversi.`);

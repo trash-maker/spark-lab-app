@@ -2,7 +2,8 @@
 export interface LayoutField {
   id: number;
   name: string;
-  kind: 'number' | 'text' | 'packed' | 'binary' | 'list';
+  /** `choice` è un blocco di alternative (REDEFINES): i suoi campi sono le versioni, che a loro volta contengono campi. */
+  kind: 'number' | 'text' | 'packed' | 'binary' | 'list' | 'choice' | 'version';
   /** Cifre in tutto, decimali compresi, oppure caratteri. */
   length: number;
   decimals: number;
@@ -12,6 +13,10 @@ export interface LayoutField {
   max: number;
   /** Il campo che conta gli elementi; null se sono sempre `max`. */
   counter: string | null;
+  /** Solo per le alternative: l'id del campo che decide quale versione vale, null se nessuno. */
+  decider: number | null;
+  /** Solo per le versioni: i valori del campo che decide, separati da virgola. */
+  when: string;
   fields: LayoutField[];
 }
 
@@ -40,6 +45,18 @@ export function checkLayout(fields: readonly LayoutField[]): string | null {
       return null;
     };
     for (const [i, field] of group.entries()) {
+      if (field.kind === 'choice') {
+        if (field.fields.length < 2) return 'Le alternative hanno almeno due versioni: aggiungine una.';
+        for (const [k, version] of field.fields.entries()) {
+          const wrong = add(version.name, `versione ${k + 1} delle alternative`);
+          if (wrong) return wrong;
+          const name = cobolName(version.name);
+          if (version.fields.length === 0) return `Aggiungi almeno un campo alla versione ${name}.`;
+          const inside = visit(version.fields, ` della versione ${name}`);
+          if (inside) return inside;
+        }
+        continue;
+      }
       const list = field.kind === 'list';
       const counter = list && field.counter !== null ? cobolName(field.counter) : null;
       const problem = (counter === null ? null : add(field.counter!, `contatore del campo ${i + 1}${place}`)) ?? add(field.name, `campo ${i + 1}${place}`) ?? checkSize(field);
@@ -85,7 +102,7 @@ export function buildCopybook(recordName: string, fields: readonly LayoutField[]
   const lines = [`       01  ${/[A-Z]/.test(record) ? record : `REC-${record}`.replace(/-+$/, '')}.`];
   const write = (group: readonly LayoutField[], level: number, indent: number) => {
     const counterOf = (field: LayoutField) => (field.kind === 'list' && field.counter !== null ? cobolName(field.counter) : '');
-    const width = Math.max(...group.flatMap((field) => [cobolName(field.name).length, counterOf(field).length]));
+    const width = Math.max(...group.flatMap((field) => (field.kind === 'choice' ? field.fields : [field]).flatMap((other) => [cobolName(other.name).length, counterOf(other).length])));
     const start = indent + 4 + width + 2;
     const line = (name: string, clauses: string[]) => {
       let text = `${' '.repeat(indent)}${String(level).padStart(2, '0')}  ${name.padEnd(width)}  ${clauses[0]}`;
@@ -102,6 +119,15 @@ export function buildCopybook(recordName: string, fields: readonly LayoutField[]
       return undefined;
     };
     for (const field of group) {
+      if (field.kind === 'choice') {
+        const first = cobolName(field.fields[0]!.name);
+        field.fields.forEach((version, i) => {
+          if (i === 0) lines.push(`${' '.repeat(indent)}${String(level).padStart(2, '0')}  ${first}.`);
+          else line(cobolName(version.name), [`REDEFINES ${first}`]);
+          write(version.fields, level + 5, indent + 4);
+        });
+        continue;
+      }
       const name = cobolName(field.name);
       if (field.kind !== 'list') {
         line(name, [picture(field)]);

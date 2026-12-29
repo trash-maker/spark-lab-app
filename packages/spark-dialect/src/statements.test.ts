@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseScript, type Statement } from './index';
+import { addOptions, parseScript, type SourceStatement, type Statement } from './index';
 
 const reads = (sql: string) => {
   const [statement] = parseScript(sql);
@@ -41,5 +41,28 @@ describe('tabelle lette', () => {
     expect(reads('WITH c AS (SELECT * FROM uno), d AS (SELECT * FROM c) SELECT extract(year FROM data), due FROM c, d')).toEqual(['uno']);
     expect(reads('SELECT x FROM uno LATERAL VIEW explode(a) t AS x, y')).toEqual(['uno']);
     expect(reads('SELECT * FROM range(3)')).toEqual([]);
+  });
+});
+
+describe('addOptions', () => {
+  const add = (script: string, options: Record<string, string> = { segment_field: 'TIPO', 'mappa-id:0': "A => l'altro" }) => {
+    const statement = parseScript(script).find((other): other is SourceStatement => other.kind === 'source')!;
+    const result = addOptions(script, statement, options);
+    expect(parseScript(result).find((other) => other.kind === 'source')).toMatchObject({ options: { ...statement.options, ...options } });
+    return result;
+  };
+
+  it('segue l’impaginazione delle opzioni', () => {
+    expect(add("SELECT 1;\nCREATE VIEW a USING cobol OPTIONS (\n    path 'x', -- file\n    copybook 'y' -- tracciato\n);\nSELECT 2")).toBe(
+      "SELECT 1;\nCREATE VIEW a USING cobol OPTIONS (\n    path 'x', -- file\n    copybook 'y',\n    segment_field 'TIPO',\n    'mappa-id:0' 'A => l\\'altro' -- tracciato\n);\nSELECT 2",
+    );
+    expect(add("CREATE VIEW a USING cobol OPTIONS (path 'x')", { b: '1' })).toBe("CREATE VIEW a USING cobol OPTIONS (path 'x', b '1')");
+    expect(add("CREATE VIEW a\nUSING cobol OPTIONS (path 'x')", { b: '1' })).toBe("CREATE VIEW a\nUSING cobol OPTIONS (path 'x', b '1')");
+  });
+
+  it('scrive le opzioni anche dove non ce ne sono', () => {
+    expect(add('CREATE VIEW a USING csv', { b: '1' })).toBe("CREATE VIEW a USING csv OPTIONS (\n  b '1')");
+    expect(add('CREATE VIEW a USING csv OPTIONS ()', { b: '1' })).toBe("CREATE VIEW a USING csv OPTIONS (b '1')");
+    expect(addOptions('x', { start: 0, sql: 'x' } as SourceStatement, {})).toBe('x');
   });
 });

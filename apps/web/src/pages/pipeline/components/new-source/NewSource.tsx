@@ -1,7 +1,7 @@
 import { CODE_PAGE_NAMES, type LayoutField } from '@spark-lab/sources';
 import { useId, useState } from 'react';
 import type { useNewSource } from '../../hooks/useNewSource';
-import { counterName } from '../../lib/layout-rows';
+import { counterName, deciderFields } from '../../lib/layout-rows';
 import type { NewSourceKind } from '../../lib/new-source';
 import { ColumnTable } from '../column-table';
 import { FormPage } from '../form-page';
@@ -144,7 +144,7 @@ function Layout({ draft, result, onChange, layoutActions }: NewSourceProps) {
         />
       )}
       <p className={styles.hint}>
-        {isTable ? 'La lunghezza di un numero comprende i decimali. Ridefinizioni e liste dentro liste si scrivono con «Incolla copybook».' : 'Tornando alla tabella questo testo si perde.'}
+        {isTable ? 'La lunghezza di un numero comprende i decimali. Liste e alternative una dentro l’altra si scrivono con «Incolla copybook».' : 'Tornando alla tabella questo testo si perde.'}
       </p>
     </>
   );
@@ -156,6 +156,7 @@ function Side({ draft, result, preview, schema, onChange, onSchema, layoutAction
   return (
     <>
       {isTable && draft.layout.filter((field) => field.kind === 'list').map((list) => <ListOptions key={list.id} list={list} onChange={(patch) => layoutActions.onChange(list.id, patch)} />)}
+      {isTable && draft.layout.filter((field) => field.kind === 'choice').map((choice) => <ChoiceOptions key={choice.id} choice={choice} layout={draft.layout} positions={result.positions} onChange={(patch) => layoutActions.onChange(choice.id, patch)} />)}
       {isTable && (
         <>
           <h3 className={styles.title}>Copybook generato</h3>
@@ -215,6 +216,57 @@ function ListOptions({ list, onChange }: { list: LayoutField; onChange: (patch: 
           <p>Il contatore si crea da solo, prima della lista.</p>
         </>
       )}
+    </div>
+  );
+}
+
+function ChoiceOptions({ choice, layout, positions, onChange }: { choice: LayoutField; layout: LayoutField[]; positions: ReadonlyMap<number, string>; onChange: (patch: Partial<LayoutField>) => void }) {
+  const id = useId();
+  const candidates = deciderFields(layout);
+  const isDecided = choice.decider !== null;
+  // Cobrix sceglie la versione in un solo blocco di alternative.
+  const isTaken = layout.some((field) => field.kind === 'choice' && field.id !== choice.id && field.decider !== null);
+  const hasGaps = new Set(choice.fields.map((version) => positions.get(version.id))).size > 1;
+  return (
+    <div className={styles.list}>
+      <h3 className={styles.title}>Alternative {choice.fields.map((version) => version.name).filter(Boolean).join(' o ')}</h3>
+      {isTaken && !isDecided ? (
+        <p>Spark legge tutte le versioni: un campo può decidere in un solo blocco di alternative, e qui ce n’è già uno.</p>
+      ) : (
+        <>
+          <p>Quale versione vale lo decide</p>
+          <Segmented
+            label="Chi decide quale versione vale"
+            options={[
+              { value: 'field', label: 'Un campo' },
+              { value: 'none', label: 'Nessuno' },
+            ]}
+            value={isDecided ? 'field' : 'none'}
+            onChange={(mode) => onChange({ decider: mode === 'none' ? null : (choice.decider ?? candidates[0]?.id ?? 0) })}
+          />
+          {isDecided ? (
+            <>
+              <div className={styles.counter}>
+                <label htmlFor={id}>Campo</label>
+                <select id={id} className="input" value={candidates.some((field) => field.id === choice.decider) ? choice.decider! : ''} onChange={(event) => onChange({ decider: Number(event.target.value) })}>
+                  <option value="" disabled>
+                    Scegli un campo
+                  </option>
+                  {candidates.map((field) => (
+                    <option key={field.id} value={field.id}>
+                      {field.name || `campo ${layout.indexOf(field) + 1}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p>Più valori per la stessa versione si separano con la virgola.</p>
+            </>
+          ) : (
+            <p>Spark legge gli stessi byte in tutti i modi.</p>
+          )}
+        </>
+      )}
+      {hasGaps && <p>Il posto riservato è quello della versione più lunga: nelle altre i byte liberi restano spazi.</p>}
     </div>
   );
 }

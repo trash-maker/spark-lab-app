@@ -62,6 +62,7 @@ CREATE TEMP VIEW conti USING cobol OPTIONS (
 - **Campi**: testo, numeri zonati, `COMP`, `COMP-3`, `COMP-1`, `COMP-2`; `REDEFINES` anche per segmento, `OCCURS` anche con `DEPENDING ON`.
 - **Modifica**: ogni valore si riscrive nei byte del suo campo; i record si aggiungono (vuoti), si duplicano e si eliminano.
 - **Liste**: gli `OCCURS` sono tabelle. Con `DEPENDING ON` gli elementi si aggiungono, si tolgono, si duplicano e si spostano; il contatore, la lunghezza del record e quella del blocco si aggiornano da soli e restano in sola lettura. Con un numero fisso di elementi si possono solo svuotare o spostare. Se la modifica toccherebbe altri campi, per esempio con un contatore usato da due liste, l'app rinuncia e dice quale.
+- **Alternative**: le versioni di un `REDEFINES` stanno in un riquadro. Con `segment_field` si vede solo quella che vale; cambiandola, l'app avvisa se i byte contengono ancora i dati dell'altra e può azzerarli. Senza, si vedono tutte e **Scegli il campo che decide** aggiunge le opzioni alla lettura nello script. Come in Cobrix, un campo può decidere in un solo blocco, e ogni versione dev'essere un gruppo.
 - Un'opzione di Cobrix non gestita è segnalata, non ignorata.
 
 ## Nuovi file
@@ -70,7 +71,7 @@ CREATE TEMP VIEW conti USING cobol OPTIONS (
 
 - **CSV**: nomi delle colonne (si possono incollare tutti insieme), separatore, riga dei nomi.
 - **Parquet**: colonne con il tipo, dalla tabella o incollando uno schema Spark (`id BIGINT, prezzo DECIMAL(9,2)`).
-- **EBCDIC**: i campi si scelgono in una tabella e l'app scrive il copybook, liste e contatori compresi; oppure si incolla un copybook, necessario per `REDEFINES` e liste dentro liste. Record fissi o variabili (`F`, `V`).
+- **EBCDIC**: i campi si scelgono in una tabella e l'app scrive il copybook, liste, contatori e alternative (`REDEFINES`) compresi; oppure si incolla un copybook, necessario per liste e alternative una dentro l'altra. Record fissi o variabili (`F`, `V`).
 - **Testo**: un file vuoto.
 
 ## Struttura di CSV e Parquet

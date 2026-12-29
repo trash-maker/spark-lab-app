@@ -1,5 +1,7 @@
 import type { ListAction } from '@spark-lab/sources';
-import type { HexLine, RecordField, RecordSection, RecordSummary } from '../../lib/record-view';
+import type { ReactNode } from 'react';
+import type { HexLine, RecordField, RecordSection, RecordSummary, VersionSwitch } from '../../lib/record-view';
+import { ChoiceEditor } from '../choice-editor';
 import { ListEditor } from '../list-editor';
 import { ValueInput } from '../value-input';
 import styles from './RecordEditor.module.css';
@@ -14,13 +16,20 @@ export interface RecordEditorProps {
   count: number;
   records: RecordSummary[];
   selected: number;
-  /** Il record aperto: campi singoli e liste, dall'alto in basso. */
+  /** Il record aperto: campi singoli, liste e alternative, dall'alto in basso. */
   sections: RecordSection[];
   onSelect: (index: number) => void;
   /** Restituisce il motivo se il valore non entra nel campo. */
   onEditField: (field: number, text: string) => string | null;
   /** Restituisce il motivo se la lista non si può modificare così. */
   onEditList: (list: number, action: ListAction) => string | null;
+  /** I dati di un'altra versione rimasti in quella appena scelta. */
+  stale: VersionSwitch | null;
+  onKeepBytes: () => void;
+  /** Le funzioni sulle versioni restituiscono il motivo se la modifica non si può fare. */
+  onChooseVersion: (choice: number, name: string) => string | null;
+  onClearVersion: (choice: number, name: string) => string | null;
+  onDecide: (versions: { name: string; values: string }[], field: string) => string | null;
   onAdd: () => void;
   onRemove: () => void;
   onDuplicate: () => void;
@@ -28,6 +37,27 @@ export interface RecordEditorProps {
 
 export function RecordEditor(props: RecordEditorProps) {
   const { name, problem, records, count, selected } = props;
+  const renderSection = (section: RecordSection): ReactNode => {
+    if (section.kind === 'fields') return <FieldTable key={`fields-${section.fields[0]!.id}`} fields={section.fields} selected={selected} onEditField={props.onEditField} />;
+    if (section.kind === 'list') {
+      const { list } = section;
+      return <ListEditor key={`list-${selected}-${list.id}`} list={list} onEditField={props.onEditField} onEditList={(action) => props.onEditList(list.id, action)} />;
+    }
+    const { choice } = section;
+    return (
+      <ChoiceEditor
+        key={`choice-${selected}-${choice.id}`}
+        choice={choice}
+        stale={props.stale?.choice === choice.id ? props.stale : null}
+        onKeepBytes={props.onKeepBytes}
+        onChoose={(version) => props.onChooseVersion(choice.id, version)}
+        onClear={(version) => props.onClearVersion(choice.id, version)}
+        onDecide={props.onDecide}
+      >
+        {choice.sections.map(renderSection)}
+      </ChoiceEditor>
+    );
+  };
   return (
     <section className={styles.section} aria-label={`Contenuto di ${name}`}>
       <div className={styles.head}>
@@ -87,18 +117,7 @@ export function RecordEditor(props: RecordEditorProps) {
             ))}
           </ol>
           <div className={styles.scroll}>
-            {props.sections.map((section) =>
-              section.kind === 'fields' ? (
-                <FieldTable key={`fields-${section.fields[0]!.id}`} fields={section.fields} selected={selected} onEditField={props.onEditField} />
-              ) : (
-                <ListEditor
-                  key={`list-${selected}-${section.list.id}`}
-                  list={section.list}
-                  onEditField={props.onEditField}
-                  onEditList={(action) => props.onEditList(section.list.id, action)}
-                />
-              ),
-            )}
+            {props.sections.map(renderSection)}
           </div>
         </div>
       )}

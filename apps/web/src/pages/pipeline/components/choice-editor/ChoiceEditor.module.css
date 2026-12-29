@@ -1,0 +1,130 @@
+.choice {
+  min-width: 0;
+  margin: 12px;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 50px;
+  padding: 7px 10px 7px 14px;
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 10px 10px 0 0;
+}
+
+.title {
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.button {
+  height: 36px;
+  padding: 0 14px;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-elevated);
+  border: 1px solid var(--slate-300);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--slate-100);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.primary,
+.primary:hover {
+  font-weight: 600;
+  color: var(--color-on-brand);
+  background: var(--color-primary);
+  border-color: transparent;
+}
+
+.end {
+  margin-left: auto;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px;
+  padding: 10px 12px;
+  color: var(--color-text);
+  background: var(--orange-50);
+  border: 1px solid var(--orange-300);
+  border-radius: 8px;
+}
+
+.warning p {
+  flex: 1 1 260px;
+}
+
+.warning strong {
+  display: block;
+  color: var(--orange-800);
+}
+
+.empty,
+.form {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  color: var(--color-muted);
+}
+
+.form {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.note {
+  padding: 9px 14px;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.note code {
+  font-family: ui-monospace, 'Cascadia Code', Menlo, monospace;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.problem,
+.refused {
+  color: var(--color-error);
+}
+
+.problem {
+  padding: 10px 14px;
+}

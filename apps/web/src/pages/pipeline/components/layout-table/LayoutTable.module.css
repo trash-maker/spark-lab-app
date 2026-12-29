@@ -79,3 +79,33 @@
   margin: 0;
   accent-color: var(--color-primary);
 }
+
+.deeper.deeper {
+  padding-left: 48px;
+}
+
+.version {
+  background: var(--violet-50);
+}
+
+.versionName.versionName {
+  width: 190px;
+}
+
+.when.when {
+  width: 80px;
+}
+
+.tag {
+  padding: 2px 7px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--violet-800);
+  background: var(--violet-100);
+  border-radius: 5px;
+}
+
+.strong {
+  margin-right: 6px;
+  color: var(--color-text);
+}

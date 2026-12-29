@@ -2,9 +2,9 @@ import { buildPlan } from '@spark-lab/pipeline';
 import { describe, expect, it } from 'vitest';
 import { openCobolSource } from './cobol-source';
 import { columnActions, newRow, readRows, toRows, type ColumnRow } from './column-rows';
-import { layoutActions } from './layout-rows';
+import { deciderFields, layoutActions } from './layout-rows';
 import { buildNewSource, changeKind, csvPreview, newDraft, type NewSourceDraft, type NewSourceKind } from './new-source';
-import { listRecords } from './record-view';
+import { describeRecord, listRecords } from './record-view';
 import { checkSources, readerOf, type SourceFiles } from './source-files';
 
 const EMPTY = buildPlan('', '3.5.3');
@@ -107,5 +107,60 @@ describe('tabella delle colonne', () => {
     expect(readRows(run(removed, (a) => a.onMove(3, -1)))).toMatchObject({ columns: [{ name: 'c' }, { name: 'a' }] });
     expect(readRows(run(removed, (a) => a.onRestore(2)))).toMatchObject({ columns: [{ name: 'a' }, { name: 'b' }, { name: 'c' }] });
     expect(readRows(names('a', 'A'))).toMatchObject({ ok: false });
+  });
+});
+
+describe('alternative nel tracciato', () => {
+  /** TIPO, le alternative PERSONA e AZIENDA, SALDO. */
+  function layout() {
+    let fields: NewSourceDraft['layout'] = newDraft('ebcdic', {}).layout;
+    const act = () => layoutActions(fields, (next) => (fields = next));
+    act().onChange(1, { name: 'cod_tipo', kind: 'text', length: 1 });
+    act().onAdd('choice');
+    const [person, company] = fields[1]!.fields;
+    act().onChange(person!.id, { name: 'persona', when: 'P' });
+    act().onChange(person!.fields[0]!.id, { name: 'nato_il', length: 8 });
+    act().onChange(company!.id, { name: 'azienda', when: 'A, S' });
+    act().onChange(company!.fields[0]!.id, { name: 'settore', kind: 'text', length: 4 });
+    act().onAdd('number');
+    act().onChange(fields[2]!.id, { name: 'saldo' });
+    return { get fields() { return fields; }, act };
+  }
+
+  it('generano copybook e opzioni di segmento', () => {
+    const { fields } = layout();
+    expect(fields[1]!.decider).toBe(1);
+    const source = build(draftOf('ebcdic', { name: 'clienti', layout: fields }));
+    expect(source.problem).toBeNull();
+    expect(source.sql).toContain("segment_field 'COD-TIPO',\n  'redefine-segment-id-map:0' 'PERSONA => P',\n  'redefine-segment-id-map:1' 'AZIENDA => A,S');");
+    const [, choice, balance] = fields;
+    expect([choice!, ...choice!.fields, balance!].map(({ id }) => source.positions.get(id))).toEqual(['2–9', '2–9', '2–5', '10–15']);
+    const { files, statement } = readBack(source);
+    const opened = openCobolSource(statement.options, files);
+    if (!opened.ok) throw new Error(opened.problem);
+    expect(describeRecord(opened, 0)[1]).toMatchObject({ kind: 'choice', choice: { active: null, decider: { name: 'COD_TIPO', value: '' } } });
+  });
+
+  it('spiegano cosa manca', () => {
+    const { fields } = layout();
+    const problem = (changed: NewSourceDraft['layout']) => build(draftOf('ebcdic', { layout: changed })).problem;
+    const choice = fields[1]!;
+    const patch = (values: Partial<typeof choice>) => [fields[0]!, { ...choice, ...values }, fields[2]!];
+    expect(problem(patch({ decider: 99 }))).toBe('Scegli il campo che decide tra le alternative.');
+    expect(problem(patch({ fields: choice.fields.map((version) => ({ ...version, when: 'P' })) }))).toContain('già usato');
+    expect(problem(patch({ decider: null, fields: choice.fields.map((version) => ({ ...version, when: '' })) }))).toBeNull();
+    // Un omonimo dentro una versione: Cobrix troverebbe comunque il primo, quello giusto.
+    expect(problem(patch({ fields: choice.fields.map((version) => ({ ...version, fields: [{ ...version.fields[0]!, name: 'cod-tipo' }] })) }))).toBeNull();
+  });
+
+  it('un secondo blocco nasce senza un campo che decide', () => {
+    const made = layout();
+    made.act().onAdd('choice');
+    expect(made.fields[3]!.decider).toBeNull();
+    made.act().onAdd('version', made.fields[3]!.id);
+    expect(made.fields[3]!.fields).toHaveLength(3);
+    const ids = JSON.stringify(made.fields).match(/"id":\d+/g)!;
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(deciderFields(made.fields).map((field) => field.name)).toEqual(['cod_tipo', 'saldo']);
   });
 });
