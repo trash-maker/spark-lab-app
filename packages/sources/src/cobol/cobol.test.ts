@@ -252,7 +252,7 @@ describe('record nuovi', () => {
 });
 
 describe('copybook dalla tabella', () => {
-  const field = (values: Partial<LayoutField>): LayoutField => ({ id: 0, name: '', kind: 'number', length: 1, decimals: 0, signed: false, min: 0, max: 20, counter: null, fields: [], ...values });
+  const field = (values: Partial<LayoutField>): LayoutField => ({ id: 0, name: '', kind: 'number', length: 1, decimals: 0, signed: false, min: 0, max: 20, counter: null, fields: [], decider: null, when: '', ...values });
   const layout = [
     field({ name: 'codice', length: 6 }),
     field({ name: 'nominativo', kind: 'text', length: 20 }),

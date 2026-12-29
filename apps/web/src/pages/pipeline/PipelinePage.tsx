@@ -66,7 +66,7 @@ export function PipelinePage() {
   const creation = isCreating ? newSource.editor : null;
   const opened = openFile !== null ? files[openFile] : undefined;
   const file = creation ? undefined : opened;
-  const recordEditor = useRecordEditor(file, plan, files, pipeline.updateFile);
+  const recordEditor = useRecordEditor(file, plan, files, pipeline.updateFile, pipeline.sql, pipeline.setSql);
   const structure = useStructureEditor(file, plan, pipeline.sql, pipeline.updateFile);
   const copybookLayout = useMemo(() => (file?.kind === 'copybook' ? describeLayout(file.text) : null), [file]);
   const parquetView = useMemo(() => (file?.kind === 'parquet' ? { columns: describeColumns(file), rows: describeRows(file, MAX_EDITABLE_ROWS) } : null), [file]);

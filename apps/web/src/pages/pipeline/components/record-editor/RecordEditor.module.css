@@ -25,6 +25,7 @@
 .actions {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -36,6 +37,7 @@
   background: var(--color-elevated);
   border: 1px solid var(--slate-300);
   border-radius: 8px;
+  white-space: nowrap;
   cursor: pointer;
 }
 

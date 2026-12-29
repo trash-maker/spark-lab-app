@@ -177,3 +177,27 @@ function findReads(tokens: Token[]): Pick<QueryStatement, 'reads' | 'readsAt'> {
   });
   return { reads: [...reads.keys()], readsAt: Object.fromEntries(reads) };
 }
+
+const optionText = (key: string, value: string) => {
+  const quoted = (text: string) => `'${text.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\t', '\\t').replaceAll('\n', '\\n')}'`;
+  return `${/^[A-Za-z_]\w*$/.test(key) ? key : quoted(key)} ${quoted(value)}`;
+};
+
+/** Le opzioni come si scrivono dentro `OPTIONS (…)`. */
+export const writeOptions = (options: Readonly<Record<string, string>>): string[] => Object.entries(options).map(([key, value]) => optionText(key, value));
+
+/** Lo script con altre opzioni in fondo a quelle di una lettura, impaginate come le precedenti. */
+export function addOptions(script: string, { start, sql }: SourceStatement, options: Readonly<Record<string, string>>): string {
+  const written = writeOptions(options);
+  if (written.length === 0) return script;
+  const tokens = tokenize(sql);
+  const last = tokens[tokens.length - 1]!;
+  const insert = (at: number, text: string) => script.slice(0, start + at) + text + script.slice(start + at);
+  if (!isSymbol(last, ')')) return insert(last.end, ` OPTIONS (\n  ${written.join(',\n  ')})`);
+  const previous = tokens[tokens.length - 2]!;
+  if (isSymbol(previous, '(')) return insert(previous.end, written.join(', '));
+  // Il primo token della riga dell'ultima opzione dà il rientro.
+  const line = sql.lastIndexOf('\n', previous.start) + 1;
+  const separator = line > 0 && !isWord(tokens.find((token) => token.start >= line), 'USING', 'OPTIONS') ? `,\n${/^\s*/.exec(sql.slice(line))![0]}` : ', ';
+  return insert(previous.end, written.map((option) => separator + option).join(''));
+}

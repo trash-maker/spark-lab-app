@@ -25,6 +25,33 @@ export interface ListReading {
   /** Quanti campi elementari vengono prima della lista. */
   after: number;
   counter: { field: ElementaryField; start: number } | null;
+  /** Le alternative che la contengono: posizione tra quelle del record. */
+  choice: number | null;
+}
+
+/** Un blocco di ridefinizioni trovato in un record: più versioni degli stessi byte. */
+export interface ChoiceReading {
+  start: number;
+  /** Byte della versione più lunga. */
+  size: number;
+  /** I campi elementari letti nel blocco: dal primo compreso all'ultimo escluso. */
+  from: number;
+  to: number;
+  /** Le versioni, con i valori del campo segmento che le attivano. */
+  versions: { field: Field; ids: string[] }[];
+  /** Il campo segmento, se decide quale versione leggere. */
+  decider: { field: ElementaryField; value: string } | null;
+  /** La versione che vale in questo record, se la decide il campo segmento. */
+  active: string | null;
+  /** I record di livello 01 che si ridefiniscono non possono essere segmenti. */
+  isRoot: boolean;
+}
+
+/** Quello che si trova in un record, nell'ordine in cui compare. */
+export interface RecordReading {
+  fields: FieldReading[];
+  lists: ListReading[];
+  choices: ChoiceReading[];
 }
 
 export interface CobolReader {
@@ -37,8 +64,8 @@ export interface CobolReader {
   rows: (bytes: Uint8Array, ansi?: boolean) => Value[][];
   /** I campi di un record, uno per uno, per mostrarli e modificarli. */
   fields: (record: Uint8Array) => FieldReading[];
-  /** I campi di un record insieme alle sue liste, nell'ordine in cui compaiono. */
-  inspect: (record: Uint8Array) => { fields: FieldReading[]; lists: ListReading[] };
+  /** I campi di un record insieme alle sue liste e alle sue alternative. */
+  inspect: (record: Uint8Array) => RecordReading;
 }
 
 const RECORD_ID_COLUMNS: Column[] = [
@@ -119,21 +146,48 @@ export function createCobolReader(copybook: Copybook, options: CobolOptions): Co
 
   const segmentOf = (record: Uint8Array): string => (segmentField ? (readField(segmentField, segmentField.offset, record) ?? '').trim() : '');
 
-  /** Legge un record; se c'è `found`, ci raccoglie i campi elementari e le liste che incontra. */
-  const readRecord = (record: Uint8Array, ansi: boolean, found?: { fields: FieldReading[]; lists: ListReading[] }): Value[] => {
+  /** Il blocco di ridefinizioni che inizia dal primo dei campi. */
+  const describeChoice = (fields: Field[], start: number, from: number, record: Uint8Array, segment: string | undefined, isRoot: boolean): ChoiceReading => {
+    const last = fields.findIndex((field) => !field.isRedefined);
+    const versions = fields.slice(0, last < 0 ? undefined : last + 1).map((field) => {
+      const ids = field.kind === 'group' && field.segment ? [...options.copybook.segments].filter(([, group]) => group === field.name).map(([id]) => id) : [];
+      return { field, ids };
+    });
+    const isDecided = segmentField !== null && versions.some(({ ids }) => ids.length > 0);
+    return {
+      start, size: fields[0]!.totalSize, from, to: from, versions, isRoot,
+      decider: isDecided ? { field: segmentField, value: segmentOf(record) } : null,
+      active: (isDecided && versions.find(({ field }) => field.name === segment)?.field.name) || null,
+    };
+  };
+
+  /** Legge un record; se c'è `found`, ci raccoglie quello che incontra. */
+  const readRecord = (record: Uint8Array, ansi: boolean, found?: RecordReading): Value[] => {
     const counters = new Map<string, number>();
     const counterReadings = new Map<string, ListReading['counter']>();
     let list: FieldReading['list'] = null;
+    let choice: number | null = null;
     const segment = options.copybook.segments.size > 0 ? options.copybook.segments.get(segmentOf(record)) : undefined;
     const compact = options.variableOccurs !== 'max_size';
 
     const readFields = (fields: Field[], from: number, path: string[]): { length: number; values: Value[] } => {
       let at = from;
       const values: Value[] = [];
-      for (const field of fields) {
+      let opened: ChoiceReading | null = null;
+      for (const [i, field] of fields.entries()) {
+        // Delle alternative dentro altre alternative si mostrano solo i campi.
+        if (found && field.isRedefined && field.redefines === null && list === null && choice === null) {
+          opened = describeChoice(fields.slice(i), at, found.fields.length, record, segment, path.length === 0 && !flat);
+          choice = found.choices.push(opened) - 1;
+        }
         const { length, value } = field.occurs ? readArray(field, at, path) : readOne(field, at, path);
         if (!field.isRedefined) at += field.redefines !== null && !field.occurs ? field.totalSize : length;
         if (!field.filler) values.push(value);
+        if (opened && !field.isRedefined) {
+          opened.to = found!.fields.length;
+          opened = null;
+          choice = null;
+        }
       }
       return { length: at - from, values };
     };
@@ -165,7 +219,7 @@ export function createCobolReader(copybook: Copybook, options: CobolOptions): Co
       const outer = list;
       const id = found?.lists.length ?? 0;
       const elements: ListReading['elements'] = [];
-      found?.lists.push({ field, path, start: from, elements, after: found.fields.length, counter: counterReadings.get(field.occurs!.dependingOn ?? '') ?? null });
+      found?.lists.push({ field, path, start: from, elements, after: found.fields.length, counter: counterReadings.get(field.occurs!.dependingOn ?? '') ?? null, choice });
       for (let i = 0; i < count; i += 1) {
         list = { id, element: i };
         const element = readElement(field, at, path, `(${i + 1})`);
@@ -183,7 +237,7 @@ export function createCobolReader(copybook: Copybook, options: CobolOptions): Co
   };
 
   const inspect: CobolReader['inspect'] = (record) => {
-    const found = { fields: [], lists: [] };
+    const found: RecordReading = { fields: [], lists: [], choices: [] };
     readRecord(record, false, found);
     return found;
   };

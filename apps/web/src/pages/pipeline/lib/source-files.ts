@@ -1,6 +1,6 @@
 import type { PipelinePlan } from '@spark-lab/pipeline';
 import { guessDelimiter, guessRecordFormat, looksLikeCopybook, parseCopybook, parseCsv, type Column, type Copybook, type Value } from '@spark-lab/sources';
-import type { SourceStatement, SyntaxIssue } from '@spark-lab/spark-dialect';
+import { writeOptions, type SourceStatement, type SyntaxIssue } from '@spark-lab/spark-dialect';
 import { COBOL_FORMATS, openCobolSource } from './cobol-source';
 import { checkFile, FILE_FORMATS } from './file-source';
 
@@ -128,8 +128,6 @@ export function checkSources(plan: PipelinePlan, files: SourceFiles): SyntaxIssu
   });
 }
 
-const sqlText = (value: string) => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
-
 /** Il nome della vista che legge un file, diverso da quelli già usati nello script (in minuscolo). */
 export function viewNameFor(fileName: string, taken: ReadonlySet<string> = new Set()): string {
   const name = fileName.replace(/\.[^.]*$/, '').replace(/\W+/g, '_') || 'sorgente';
@@ -141,7 +139,7 @@ export function viewNameFor(fileName: string, taken: ReadonlySet<string> = new S
 
 /** Istruzione che legge un file con queste opzioni. */
 export function readStatement(view: string, format: string, options: Record<string, string>): string {
-  const written = Object.entries(options).map(([key, value]) => `${key} ${value === '\t' ? "'\\t'" : sqlText(value)}`);
+  const written = writeOptions(options);
   const list = written.length === 1 ? `(${written[0]})` : format === 'cobol' ? `(\n${written.map((option) => `  ${option}`).join(',\n')})` : `(\n  ${written.join(', ')})`;
   return `CREATE OR REPLACE TEMP VIEW ${view}\nUSING ${format} OPTIONS ${list};\n`;
 }

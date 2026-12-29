@@ -2,6 +2,7 @@ import type { LayoutField } from '@spark-lab/sources';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { IconButton } from '../icon-button';
 import { NumberInput } from '../number-input';
+import type { NewField } from '../../lib/layout-rows';
 import styles from './LayoutTable.module.css';
 
 export interface LayoutTableProps {
@@ -11,8 +12,8 @@ export interface LayoutTableProps {
   onChange: (id: number, patch: Partial<LayoutField>) => void;
   onMove: (id: number, step: -1 | 1) => void;
   onRemove: (id: number) => void;
-  /** Aggiunge un campo al record, o alla lista indicata. */
-  onAdd: (kind: 'number' | 'list', list?: number) => void;
+  /** Aggiunge al record, o dentro il campo indicato. */
+  onAdd: (kind: NewField, parent?: number) => void;
 }
 
 const KINDS: { value: LayoutField['kind']; label: string }[] = [
@@ -23,7 +24,7 @@ const KINDS: { value: LayoutField['kind']; label: string }[] = [
   { value: 'list', label: 'Lista' },
 ];
 
-/** I campi di un tracciato COBOL; quelli di una lista stanno rientrati sotto di lei. */
+/** I campi di un tracciato COBOL; quelli di una lista o di una versione stanno rientrati sotto di lei. */
 export function LayoutTable({ fields, positions, onAdd, ...actions }: LayoutTableProps) {
   const bodyRef = useRef<HTMLTableSectionElement>(null);
   const knownRef = useRef<Set<string> | null>(null);
@@ -37,24 +38,91 @@ export function LayoutTable({ fields, positions, onAdd, ...actions }: LayoutTabl
     knownRef.current = new Set(inputs.map((input) => input.dataset.field!));
   }, [fields]);
 
-  const add = (kind: 'number' | 'list', list?: number) => {
+  const add = (kind: NewField, parent?: number) => {
     addedRef.current = true;
-    onAdd(kind, list);
+    onAdd(kind, parent);
+  };
+
+  const renderActions = (field: LayoutField, label: string, i: number, group: LayoutField[], canRemove = true) => (
+    <td className={styles.actions}>
+      <IconButton icon="up" label={`Sposta in alto ${label}`} disabled={i === 0} onClick={() => actions.onMove(field.id, -1)} />
+      <IconButton icon="down" label={`Sposta in basso ${label}`} disabled={i === group.length - 1} onClick={() => actions.onMove(field.id, 1)} />
+      <IconButton icon="remove" label={`Togli ${label}`} disabled={!canRemove} onClick={() => actions.onRemove(field.id)} />
+    </td>
+  );
+  const renderAdd = (parent: LayoutField, kind: NewField, text: string, indent: string | undefined) => (
+    <tr key={`${parent.id}-add`}>
+      <th aria-hidden="true" />
+      <td colSpan={7} className={indent}>
+        <button type="button" className={styles.button} onClick={() => add(kind, parent.id)}>
+          {text}
+        </button>
+      </td>
+    </tr>
+  );
+
+  /** Un blocco di alternative: ogni versione con il valore che la sceglie e i suoi campi. */
+  const renderChoice = (choice: LayoutField, i: number): ReactNode[] => {
+    const decider = fields.find((field) => field.id === choice.decider);
+    return [
+      <tr key={choice.id} className={styles.list}>
+        <th scope="row">{i + 1}</th>
+        <td colSpan={5}>
+          <strong className={styles.strong}>Alternative</strong> {choice.fields.length} versioni degli stessi byte
+        </td>
+        <td>{positions.get(choice.id) ?? '–'}</td>
+        {renderActions(choice, 'le alternative', i, fields)}
+      </tr>,
+      ...choice.fields.flatMap((version, k) => {
+        const label = version.name || `versione ${k + 1}`;
+        return [
+          <tr key={version.id} className={styles.version}>
+            <th aria-hidden="true" />
+            <td colSpan={5} className={styles.inside}>
+              <div className={styles.range}>
+                <span className={styles.tag}>versione</span>
+                <input
+                  className={`input ${styles.versionName}`}
+                  data-field={version.id}
+                  aria-label={`Nome della versione ${k + 1}`}
+                  value={version.name}
+                  spellCheck={false}
+                  onChange={(event) => actions.onChange(version.id, { name: event.target.value })}
+                />
+                {choice.decider !== null && (
+                  <label className={styles.range}>
+                    quando {decider?.name || 'il campo scelto'} vale
+                    <input className={`input ${styles.when}`} aria-label={`Valori per ${label}`} value={version.when} spellCheck={false} onChange={(event) => actions.onChange(version.id, { when: event.target.value })} />
+                  </label>
+                )}
+              </div>
+            </td>
+            <td>{positions.get(version.id) ?? '–'}</td>
+            {renderActions(version, label, k, choice.fields, choice.fields.length > 2)}
+          </tr>,
+          ...renderRows(version.fields, version),
+          renderAdd(version, 'number', 'Aggiungi campo della versione', styles.deeper),
+        ];
+      }),
+      renderAdd(choice, 'version', 'Aggiungi versione', styles.inside),
+    ];
   };
 
   const renderRows = (group: LayoutField[], parent: LayoutField | null): ReactNode[] =>
     group.flatMap((field, i) => {
-      const label = field.name || (parent ? `campo ${i + 1} della lista ${parent.name}` : `campo ${i + 1}`);
+      if (field.kind === 'choice') return renderChoice(field, i);
+      const position = parent ? `campo ${i + 1} della ${parent.kind === 'version' ? 'versione' : 'lista'} ${parent.name}` : `campo ${i + 1}`;
+      const label = field.name || position;
       const isList = field.kind === 'list';
       const isNumber = !isList && field.kind !== 'text';
       return [
         <tr key={field.id} className={isList ? styles.list : undefined}>
           <th scope="row">{parent ? '' : i + 1}</th>
-          <td className={parent ? styles.inside : undefined}>
+          <td className={parent ? (parent.kind === 'version' ? styles.deeper : styles.inside) : undefined}>
             <input
               className={`input ${styles.name}`}
               data-field={field.id}
-              aria-label={`Nome del ${parent ? `campo ${i + 1} della lista ${parent.name}` : `campo ${i + 1}`}`}
+              aria-label={`Nome del ${position}`}
               value={field.name}
               spellCheck={false}
               onChange={(event) => actions.onChange(field.id, { name: event.target.value })}
@@ -97,25 +165,9 @@ export function LayoutTable({ fields, positions, onAdd, ...actions }: LayoutTabl
             </>
           )}
           <td>{positions.get(field.id) ?? '–'}</td>
-          <td className={styles.actions}>
-            <IconButton icon="up" label={`Sposta in alto ${label}`} disabled={i === 0} onClick={() => actions.onMove(field.id, -1)} />
-            <IconButton icon="down" label={`Sposta in basso ${label}`} disabled={i === group.length - 1} onClick={() => actions.onMove(field.id, 1)} />
-            <IconButton icon="remove" label={`Togli ${label}`} onClick={() => actions.onRemove(field.id)} />
-          </td>
+          {renderActions(field, label, i, group)}
         </tr>,
-        ...(isList
-          ? [
-              ...renderRows(field.fields, field),
-              <tr key={`${field.id}-add`}>
-                <th aria-hidden="true" />
-                <td colSpan={7} className={styles.inside}>
-                  <button type="button" className={styles.button} onClick={() => add('number', field.id)}>
-                    Aggiungi campo della lista
-                  </button>
-                </td>
-              </tr>,
-            ]
-          : []),
+        ...(isList ? [...renderRows(field.fields, field), renderAdd(field, 'number', 'Aggiungi campo della lista', styles.inside)] : []),
       ];
     });
 
@@ -144,6 +196,9 @@ export function LayoutTable({ fields, positions, onAdd, ...actions }: LayoutTabl
         </button>
         <button type="button" className={styles.button} onClick={() => add('list')}>
           Aggiungi lista
+        </button>
+        <button type="button" className={styles.button} onClick={() => add('choice')}>
+          Aggiungi alternative
         </button>
       </div>
     </>

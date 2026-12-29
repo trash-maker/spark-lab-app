@@ -11,7 +11,7 @@ const SPACE = 0x40;
 
 class ListError extends Error {}
 
-const join = (parts: Uint8Array[]): Uint8Array => {
+export const join = (parts: Uint8Array[]): Uint8Array => {
   const result = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   let at = 0;
   for (const part of parts) {
@@ -21,7 +21,7 @@ const join = (parts: Uint8Array[]): Uint8Array => {
   return result;
 };
 
-const spaces = (length: number) => new Uint8Array(Math.max(length, 0)).fill(SPACE);
+export const spaces = (length: number) => new Uint8Array(Math.max(length, 0)).fill(SPACE);
 
 function encode(field: ElementaryField, text: string, options: CobolOptions): Uint8Array {
   const encoded = encodeValue(field.type, field.size, text, options);
@@ -62,7 +62,7 @@ export function appendRecord(bytes: Uint8Array, { copybook, options, reader }: {
 const nameKey = (name: string) => name.toUpperCase();
 
 /** Per ogni contatore, il minimo di elementi che le sue liste accettano. */
-function minimums(fields: Field[], found = new Map<string, number>()): Map<string, number> {
+export function minimums(fields: Field[], found = new Map<string, number>()): Map<string, number> {
   for (const field of fields) {
     if (field.occurs?.dependingOn) {
       const key = nameKey(field.occurs.dependingOn);
@@ -85,7 +85,7 @@ function blankFields(fields: Field[], options: CobolOptions, counts: ReadonlyMap
     });
 }
 
-function blankElement(field: Field, options: CobolOptions, counts: ReadonlyMap<string, number>): Uint8Array {
+export function blankElement(field: Field, options: CobolOptions, counts: ReadonlyMap<string, number>): Uint8Array {
   if (field.kind === 'group') return join(blankFields(field.children, options, counts));
   if (field.type.kind === 'text') return field.type.encoding === 'raw' ? new Uint8Array(field.size) : encode(field, '', options);
   return encode(field, field.isCounter ? String(counts.get(nameKey(field.name)) ?? 0) : '0', options);
